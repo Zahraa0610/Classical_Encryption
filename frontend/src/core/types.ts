@@ -1,0 +1,50 @@
+import type { ComponentType } from "react";
+
+// The frontend side of the contract. Do not change these shapes.
+export interface Step {
+  index: number;
+  title: string;
+  explanation: string;
+  input: string;
+  output: string;
+  formula?: string | null;
+  state?: Record<string, string | number | number[] | number[][]> | null;
+  quizzable?: boolean;
+}
+
+export interface CipherInfo { id: string; name: string; summary: string }
+
+export interface CipherRun { ok: true; output: string; steps: Step[]; details: any }
+export interface ApiError { ok: false; error: string }
+
+export interface KeyInputProps {
+  value: unknown;
+  onChange: (raw: unknown) => void;
+  error?: string;
+}
+
+// Default-export one of these from frontend/src/ciphers/<id>/index.ts(x).
+export interface CipherUI {
+  id: string; // same id as the backend module
+  defaultKey: unknown;
+  KeyInput: ComponentType<KeyInputProps>;
+  Details?: ComponentType<{ details: any }>;
+  extraTabs?: { label: string; Component: ComponentType }[];
+}
+
+// Default-export one of these from frontend/src/{modes,labs,tools,pages}/<name>/index.tsx.
+export interface PageEntry {
+  path: string;  // e.g. "/practice"
+  label: string; // shown in the sidebar
+  Component: ComponentType;
+  order?: number;
+}
+
+export interface Attempt {
+  id?: number;
+  mode: "practice" | "speedtest";
+  cipherId: string;
+  correct: number;
+  total: number;
+  timeMs: number;
+}

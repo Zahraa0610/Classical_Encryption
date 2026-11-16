@@ -1,0 +1,46 @@
+/* STARTER theme. Student 1 owns the final design. Use ONLY these variables for colours. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1b2430;
+  --muted: #5b6675;
+  --border: #d5dbe5;
+  --accent: #1f5fbf;
+  --accent-text: #ffffff;
+  --ok: #1a7f4b;
+  --error: #b3261e;
+  --code-bg: #eef1f5;
+}
+[data-theme="dark"] {
+  --bg: #12161c;
+  --surface: #1b212a;
+  --text: #e6eaf0;
+  --muted: #9aa5b4;
+  --border: #303a48;
+  --accent: #6ea3ff;
+  --accent-text: #0b1220;
+  --ok: #5fd08f;
+  --error: #ff8a80;
+  --code-bg: #232b36;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+a { color: var(--accent); }
+button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+input, textarea, select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); }
+textarea { width: 100%; min-height: 110px; }
+.app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+.sidebar { border-right: 1px solid var(--border); background: var(--surface); padding: 16px; }
+.sidebar a { display: block; padding: 6px 8px; border-radius: 6px; text-decoration: none; color: var(--text); }
+.sidebar a.active { background: var(--accent); color: var(--accent-text); }
+.sidebar h4 { margin: 16px 0 4px; color: var(--muted); font-size: 12px; text-transform: uppercase; }
+.main { padding: 24px; max-width: 1000px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.muted { color: var(--muted); }
+.error { color: var(--error); }
+.mono { font-family: ui-monospace, monospace; background: var(--code-bg); padding: 2px 6px; border-radius: 4px; }
