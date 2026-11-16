@@ -5,6 +5,9 @@ plaintext letters would land on the same ciphertext letter and decryption
 would be impossible (a has no inverse mod 26).
 """
 import random
+from collections import Counter
+
+from flask import Blueprint, jsonify, request
 
 from core.mathx import gcd, mod_inverse
 from core.text import extract_letters, rebuild, to_char
@@ -116,3 +119,78 @@ class Affine(CipherModule):
 
 
 module = Affine()
+
+
+# ---------------------------------------------------------------- crack ---
+PREVIEW_CHARS = 120
+
+
+def _letter(value, name):
+    if not isinstance(value, str) or len(value.strip()) != 1 or not value.strip().isalpha() \
+            or not value.strip().isascii():
+        raise InvalidKey(f"The {name} assumed letter must be a single letter A-Z.")
+    return ord(value.strip().upper()) - 65
+
+
+def crack(text: str, first: str = "E", second: str = "T") -> dict:
+    """Frequency attack. Assume the plaintext letters `first` and `second` are the two
+    most frequent ones, match them to the two most frequent ciphertext letters, and try
+    all 312 keys to find those that send first -> top1 and second -> top2."""
+    p1, p2 = _letter(first, "first"), _letter(second, "second")
+    if p1 == p2:
+        raise InvalidKey("The two assumed plaintext letters must be different.")
+    letters, _ = extract_letters(text)
+    counts = Counter(letters)
+    if len(counts) < 2:
+        raise InvalidKey("Paste a ciphertext with at least two different letters "
+                         "(a longer text gives a more reliable frequency count).")
+
+    total = len(letters)
+    # most frequent first; ties broken alphabetically so the result is predictable
+    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    frequencies = [{"letter": to_char(n), "count": c, "percent": round(100 * c / total, 1)}
+                   for n, c in ranked]
+    c1, c2 = ranked[0][0], ranked[1][0]
+
+    equations = [
+        f"{to_char(p1)} -> {to_char(c1)}:  a x {p1} + b = {c1} (mod 26)",
+        f"{to_char(p2)} -> {to_char(c2)}:  a x {p2} + b = {c2} (mod 26)",
+        f"subtract:  a x {(p1 - p2) % 26} = {(c1 - c2) % 26} (mod 26)",
+    ]
+
+    candidates = []
+    for a in VALID_A:
+        for b in range(26):
+            if (a * p1 + b) % 26 == c1 and (a * p2 + b) % 26 == c2:
+                candidates.append({
+                    "a": a, "b": b, "aInverse": mod_inverse(a, 26),
+                    "preview": module.decrypt(text[:PREVIEW_CHARS], (a, b)).output,
+                })
+
+    pair = f"{to_char(p1)} -> {to_char(c1)} and {to_char(p2)} -> {to_char(c2)}"
+    if candidates:
+        message = (f"Tried all {len(VALID_A) * 26} valid keys; {len(candidates)} of them map {pair}. "
+                   f"Read the previews: the one that looks like real words is the key.")
+    else:
+        message = (f"None of the {len(VALID_A) * 26} valid keys maps {pair}. The guess is probably "
+                   f"wrong: try swapping the two letters, or assume different letters.")
+
+    return {"ok": True, "totalLetters": total, "frequencies": frequencies,
+            "assumed": [to_char(p1), to_char(p2)], "observed": [to_char(c1), to_char(c2)],
+            "equations": equations, "candidates": candidates, "message": message,
+            "keysTried": len(VALID_A) * 26}
+
+
+blueprint = Blueprint("affine", __name__, url_prefix="/api/ciphers/affine")
+
+
+@blueprint.post("/crack")
+def crack_endpoint():
+    body = request.get_json(silent=True) or {}
+    try:
+        return jsonify(crack(str(body.get("text", "")), body.get("first", "E"), body.get("second", "T")))
+    except InvalidKey as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+
+
+module.blueprint = blueprint

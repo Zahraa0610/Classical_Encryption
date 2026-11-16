@@ -75,3 +75,63 @@ def test_api():
     assert d["a_inverse"] == 21 and d["cipher"].startswith("INSXC")
     bad = client.post("/api/ciphers/affine/validate", json={"key": {"a": 2, "b": 0}})
     assert bad.status_code == 400 and "Choose a from" in bad.get_json()["error"]
+
+
+# ------------------------------------------------------------------ crack ---
+from ciphers.affine import crack  # noqa: E402
+
+PARAGRAPH = (
+    "Every student in the network security course meets the affine cipher early in the term. "
+    "The cipher takes each letter, turns it into a number, multiplies it by a secret value, adds "
+    "another secret value, and then reduces the result modulo twenty six. It seems secure at first, "
+    "yet the attacker only needs the letter frequencies of the ciphertext to recover the key. In "
+    "English text the letter E appears more often than any other letter, and the letter T is usually "
+    "the next most common. By matching these two letters with the two most frequent ciphertext "
+    "letters, the student writes two equations and solves them to get the secret key."
+)
+
+
+def test_crack_finds_key_with_e_and_t():
+    cipher = affine.encrypt(PARAGRAPH, KEY).output
+    r = crack(cipher, "E", "T")
+    assert r["observed"] == ["C", "Z"]  # E -> C, T -> Z under a=5, b=8
+    assert {"a": 5, "b": 8} in [{"a": c["a"], "b": c["b"]} for c in r["candidates"]]
+    good = next(c for c in r["candidates"] if (c["a"], c["b"]) == (5, 8))
+    assert good["preview"].startswith("Every student") and good["aInverse"] == 21
+    assert r["frequencies"][0]["letter"] == "C" and r["frequencies"][1]["letter"] == "Z"
+    assert len(r["equations"]) == 3 and r["keysTried"] == 312
+
+
+def test_crack_any_two_letters():
+    # assume the wrong order: T first, E second -> still a valid search, other keys
+    cipher = affine.encrypt(PARAGRAPH, KEY).output
+    r = crack(cipher, "t", "e")
+    assert r["assumed"] == ["T", "E"]
+    assert (5, 8) not in [(c["a"], c["b"]) for c in r["candidates"]]
+
+
+def test_crack_no_candidate_suggests_swap():
+    # E=4, O=14 and top letters A=0, B=1 give a x 16 = 25 (mod 26):
+    # the left side is always even and 25 is odd, so no key fits.
+    r = crack("AAAABBB", "E", "O")
+    assert r["candidates"] == [] and "swapping" in r["message"]
+
+
+@pytest.mark.parametrize("text, first, second", [
+    ("AAAA", "E", "T"),
+    ("ABAB", "E", "E"),
+    ("ABAB", "EE", "T"),
+    ("ABAB", "1", "T"),
+])
+def test_crack_bad_input(text, first, second):
+    with pytest.raises(InvalidKey):
+        crack(text, first, second)
+
+
+def test_crack_api():
+    client = create_app().test_client()
+    cipher = affine.encrypt(PARAGRAPH, KEY).output
+    r = client.post("/api/ciphers/affine/crack", json={"text": cipher, "first": "E", "second": "T"})
+    assert r.status_code == 200 and any(c["a"] == 5 and c["b"] == 8 for c in r.get_json()["candidates"])
+    bad = client.post("/api/ciphers/affine/crack", json={"text": "", "first": "E", "second": "T"})
+    assert bad.status_code == 400 and bad.get_json()["ok"] is False
