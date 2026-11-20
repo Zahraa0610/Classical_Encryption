@@ -1,0 +1,134 @@
+/* Styles for /play and /teach (rooms). Colours come ONLY from core/theme.css variables,
+   so light and dark mode both work. Every class starts with rl- so nothing leaks into
+   other students' pages (Vite bundles all CSS together). */
+
+.rl-code {
+  font-family: ui-monospace, monospace;
+  font-size: clamp(40px, 10vw, 96px);
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+  text-align: center;
+  margin: 8px 0;
+  user-select: all;
+}
+
+.rl-banner {
+  border: 1px solid var(--error);
+  color: var(--error);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+
+.rl-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.rl-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--border); background: var(--code-bg); color: var(--text);
+  border-radius: 999px; padding: 4px 12px;
+}
+.rl-chip.rl-me { border-color: var(--accent); }
+.rl-chip button { padding: 0 6px; border-radius: 999px; font-size: 12px; }
+
+.rl-table { width: 100%; border-collapse: collapse; }
+.rl-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 8px; }
+.rl-table td { padding: 6px 8px; border-top: 1px solid var(--border); }
+.rl-table tr.rl-me td { background: var(--code-bg); font-weight: 700; }
+.rl-table .rl-num { text-align: right; font-variant-numeric: tabular-nums; }
+.rl-big { font-size: 1.35em; }
+.rl-big td, .rl-big th { padding: 10px 12px; }
+
+.rl-bar { background: var(--code-bg); border-radius: 4px; height: 8px; min-width: 80px; }
+.rl-bar > div { background: var(--accent); border-radius: 4px; height: 8px; }
+
+.rl-timer { font-family: ui-monospace, monospace; font-size: 28px; font-variant-numeric: tabular-nums; }
+.rl-timer.rl-low { color: var(--error); }
+.rl-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+.rl-answer { font-size: 20px; min-width: 0; flex: 1; max-width: 360px; }
+.rl-ok { color: var(--ok); font-weight: 600; }
+.rl-bad { color: var(--error); font-weight: 600; }
+
+.rl-podium { display: flex; align-items: flex-end; justify-content: center; gap: 12px; margin: 16px 0 8px; }
+.rl-place { flex: 1; max-width: 200px; text-align: center; }
+.rl-place .rl-name { font-weight: 700; margin-bottom: 6px; overflow-wrap: anywhere; }
+.rl-step {
+  border: 1px solid var(--border); background: var(--code-bg); color: var(--text);
+  border-radius: 8px 8px 0 0; display: flex; flex-direction: column; justify-content: center;
+  font-size: 28px; font-weight: 700;
+}
+.rl-step small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.rl-place.rl-first .rl-step { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.rl-place.rl-first .rl-step small { color: var(--accent-text); }
+
+.rl-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .rl-grid { grid-template-columns: 1fr; } }
+.rl-form { display: grid; gap: 12px; max-width: 520px; }
+.rl-form label { display: grid; gap: 4px; }
+.rl-tag { font-size: 12px; border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; color: var(--muted); }
+.rl-tag.rl-live { border-color: var(--ok); color: var(--ok); }
+
+/* ---- duel ---- */
+.rl-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; gap: 8px; }
+.rl-score .rl-name { font-weight: 700; overflow-wrap: anywhere; }
+.rl-pts { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rl-countdown { font-size: 120px; line-height: 1.1; font-weight: 800; color: var(--accent); }
+.rl-slot {
+  border: 2px dashed var(--border); border-radius: 10px; padding: 12px 16px;
+  min-width: 160px; text-align: center; background: var(--bg);
+}
+.rl-slot.rl-ready { border-style: solid; border-color: var(--ok); }
+
+.rl-dots { display: inline-flex; gap: 2px; color: var(--muted); font-size: 20px; line-height: 1; }
+.rl-dots span { animation: rl-blink 1.2s infinite ease-in-out; }
+.rl-dots span:nth-child(2) { animation-delay: 0.2s; }
+.rl-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes rl-blink { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rl-dots span { animation: none; opacity: 0.7; } }
+
+.rl-chat-list {
+  height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px; background: var(--bg);
+}
+.rl-msg { margin: 4px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.rl-msg b { color: var(--muted); font-weight: 600; }
+.rl-msg.rl-mine { text-align: right; }
+.rl-msg.rl-mine b { color: var(--accent); }
+
+/* ---- printable assignment sheets ---- */
+.rl-sheet {
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 10px; padding: 32px; max-width: 820px; line-height: 1.5;
+}
+.rl-sheet h1 { margin-top: 0; }
+.rl-fields { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.rl-line { flex: 1; min-width: 160px; border-bottom: 1px solid var(--text); height: 1.4em; }
+.rl-line.rl-short { flex: 0 0 160px; }
+.rl-instructions { color: var(--muted); }
+.rl-q { border-top: 1px solid var(--border); padding: 12px 0; }
+.rl-q-title { margin: 0 0 4px; }
+.rl-sheet-line { margin: 0 0 6px; }
+.rl-write { border: 1px dashed var(--border); border-radius: 6px; height: 90px; }
+.rl-steps { margin: 4px 0 0; padding-left: 22px; font-size: 14px; }
+.rl-steps li { margin-bottom: 4px; }
+
+/* Print only the sheet, black on white. Scoped with :has(.rl-sheet) so printing any other
+   page of CipherLab is not affected. The theme variables are redefined for paper, so every
+   rule above (which only uses variables) prints correctly in light AND dark mode. */
+@media print {
+  :root:has(.rl-sheet) {
+    --bg: #ffffff; --surface: #ffffff; --text: #000000; --muted: #333333; --border: #888888;
+    --code-bg: #ffffff; --accent: #000000; --accent-text: #ffffff; --ok: #000000; --error: #000000;
+  }
+  body:has(.rl-sheet) .sidebar,
+  body:has(.rl-sheet) .rl-noprint { display: none !important; }
+  body:has(.rl-sheet) .app { display: block; min-height: 0; }
+  body:has(.rl-sheet) .main { padding: 0; max-width: none; }
+  .rl-sheet { border: none; border-radius: 0; padding: 0; max-width: none; font-size: 12pt; }
+  .rl-sheet h1 { font-size: 18pt; break-after: avoid; page-break-after: avoid; }
+  .rl-sheet .mono { padding: 0; }
+  .rl-q { break-inside: avoid; page-break-inside: avoid; }
+  .rl-write { height: 30mm; }
+  @page { margin: 16mm; }
+}

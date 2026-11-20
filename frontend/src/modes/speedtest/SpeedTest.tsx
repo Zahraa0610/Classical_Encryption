@@ -8,8 +8,12 @@ import {
 type Phase = "setup" | "loading" | "running" | "done";
 const LENGTHS = [5, 10, 20];
 
+const OFFLINE = "The server is not reachable, so no questions could be made. Start Flask " +
+  "(cd backend, then flask --app app run) and try again.";
+
 async function makeQuestion(choices: CipherInfo[]): Promise<Question> {
   // try a few times in case one cipher's endpoint fails (e.g. a cipher still in progress)
+  let lastProblem = OFFLINE;
   for (let tries = 0; tries < 5; tries++) {
     const cipher = pick(choices);
     try {
@@ -17,9 +21,10 @@ async function makeQuestion(choices: CipherInfo[]): Promise<Question> {
       const word = pick(WORDS);
       const res = await encrypt(cipher.id, word, key);
       if (res.ok) return buildQuestion(cipher, word, key, res.output, res.steps);
-    } catch { /* try another cipher */ }
+      lastProblem = `${cipher.name} could not make a question (${res.error}). Untick it and try again.`;
+    } catch { /* network error or broken endpoint: try another cipher */ }
   }
-  throw new Error("Could not create questions. Is the Flask server running?");
+  throw new Error(lastProblem);
 }
 
 export default function SpeedTest() {
@@ -39,11 +44,17 @@ export default function SpeedTest() {
   const [saveNote, setSaveNote] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
+  // a finished test is saved exactly once; reset when a new test starts
+  const savedRef = useRef(false);
 
   useEffect(() => {
     listCiphers()
-      .then((list) => { setCiphers(list); setSelected(list.map((c) => c.id)); })
-      .catch(() => setError("Could not load the cipher list. Is the Flask server running?"));
+      .then((list) => {
+        if (!Array.isArray(list)) throw new Error();
+        setCiphers(list); setSelected(list.map((c) => c.id));
+      })
+      .catch(() => setError("Could not load the cipher list: the server is not reachable. " +
+        "Start Flask (cd backend, then flask --app app run) and reload this page."));
   }, []);
 
   const current = questions[answers.length];
@@ -65,6 +76,7 @@ export default function SpeedTest() {
     setError(undefined); setPhase("loading");
     try {
       const qs = await Promise.all(Array.from({ length }, () => makeQuestion(choices)));
+      savedRef.current = false;
       setQuestions(qs); setAnswers([]); setGiven(""); setRevealed(false); setSaveNote("");
       const t = Date.now(); setShownAt(t); setNow(t); setPhase("running");
     } catch (e) {
@@ -85,13 +97,19 @@ export default function SpeedTest() {
     const t = Date.now(); setShownAt(t); setNow(t);
   }
 
+  // Only called when the last answer is checked, so leaving in the middle saves nothing.
   async function finish(all: Answered[]) {
     setPhase("done");
+    if (savedRef.current) return; // e.g. "See results" pressed twice
+    savedRef.current = true;
+    setSaveNote("Saving your result...");
     try {
-      await Promise.all(attemptsPerCipher(all).map((a) => saveAttempt(a)));
-      setSaveNote("Result saved. See it on the Dashboard.");
+      const results = await Promise.all(attemptsPerCipher(all).map((a) => saveAttempt(a)));
+      setSaveNote(results.every((r) => r?.ok)
+        ? "Result saved. See it on the Dashboard."
+        : "The server refused to save this result.");
     } catch {
-      setSaveNote("The result could not be saved (server not reachable).");
+      setSaveNote("The result could not be saved: the server is not reachable.");
     }
   }
 
@@ -108,7 +126,7 @@ export default function SpeedTest() {
           A timed mock test. Each question uses a random cipher, a random key and a short word.
           You are asked either for the result of one step or for the whole ciphertext.
         </p>
-        <div className="card">
+        <form className="card" onSubmit={(e) => { e.preventDefault(); if (phase === "setup" && ciphers.length) start(); }}>
           <h3>Ciphers</h3>
           <div className="row">
             {ciphers.map((c) => (
@@ -121,16 +139,19 @@ export default function SpeedTest() {
           <h3>Number of questions</h3>
           <div className="row">
             {LENGTHS.map((n) => (
-              <button key={n} className={n === length ? "primary" : ""} onClick={() => setLength(n)}>{n}</button>
+              <button type="button" key={n} className={n === length ? "primary" : ""} onClick={() => setLength(n)}>{n}</button>
             ))}
           </div>
+          <p className="muted">
+            Answers are compared ignoring upper/lower case and spaces before or after your answer.
+          </p>
           <p style={{ marginTop: 16 }}>
-            <button className="primary" onClick={start} disabled={phase === "loading" || ciphers.length === 0}>
+            <button type="submit" className="primary" disabled={phase === "loading" || ciphers.length === 0}>
               {phase === "loading" ? "Preparing questions..." : "Start test"}
             </button>
           </p>
           {error && <p className="error">{error}</p>}
-        </div>
+        </form>
       </div>
     );
   }
@@ -150,8 +171,8 @@ export default function SpeedTest() {
           </div>
           {saveNote && <p className="muted">{saveNote}</p>}
           <div className="row">
-            <button className="primary" onClick={start}>Same settings again</button>
-            <button onClick={() => setPhase("setup")}>Change settings</button>
+            <button type="button" className="primary" onClick={start}>Same settings again</button>
+            <button type="button" onClick={() => setPhase("setup")}>Change settings</button>
           </div>
         </div>
         <div className="card" style={{ overflowX: "auto" }}>
