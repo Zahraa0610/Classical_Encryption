@@ -1,26 +1,15 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import type { Step } from "./types";
 
-/* STARTER StepViewer: previous / next only.
-   Student 1 upgrades it (play, slider, pin tray, compare, debug inspector).
-   The props must stay exactly { steps: Step[] } so everyone else's code keeps working. */
 export default function StepViewer({ steps }: { steps: Step[] }) {
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [steps]);
-  if (!steps || steps.length === 0) return <p className="muted">No steps yet.</p>;
-  const s = steps[Math.min(i, steps.length - 1)];
-  return (
-    <div className="card">
-      <div className="row">
-        <button onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0}>Previous</button>
-        <span className="muted">Step {i + 1} of {steps.length}</span>
-        <button onClick={() => setI(Math.min(steps.length - 1, i + 1))} disabled={i >= steps.length - 1}>Next</button>
-      </div>
-      <h3>{s.title}</h3>
-      <p>{s.explanation}</p>
-      {s.formula && <p><span className="mono">{s.formula}</span></p>}
-      <p><span className="mono">{s.input}</span> &rarr; <span className="mono">{s.output}</span></p>
-      {s.state && <pre className="mono">{JSON.stringify(s.state, null, 1)}</pre>}
-    </div>
-  );
+  if (!steps.length) return <div className="step-empty"><strong>No calculation yet</strong>Enter a message and run encryption or decryption to see the steps here.</div>;
+  const index = Math.min(i, steps.length - 1);
+  const step = steps[index];
+  return <section className="card step-viewer" aria-label="Calculation walkthrough">
+    <div className="step-navigation"><label>Jump to step<select value={index} onChange={e => setI(Number(e.target.value))}>{steps.map((s, n) => <option key={n} value={n}>{n + 1}. {s.title}</option>)}</select></label><div className="row"><button onClick={() => setI(Math.max(0, index - 1))} disabled={index === 0}>Previous</button><span className="muted">{index + 1} / {steps.length}</span><button onClick={() => setI(Math.min(steps.length - 1, index + 1))} disabled={index === steps.length - 1}>Next</button></div></div>
+    <progress aria-label="Calculation progress" max={steps.length} value={index + 1} />
+    <div className="step-content" aria-live="polite"><h3>{step.title}</h3><p>{step.explanation}</p>{step.formula && <p className="mono">{step.formula}</p>}<div className="step-values"><div><span>Step input</span><p className="mono">{step.input || "(empty)"}</p></div><div><span>Step output</span><p className="mono">{step.output || "(empty)"}</p></div></div>{step.state && <details className="step-details" key={`${index}-${step.title}`}><summary>View calculation data</summary><pre className="mono">{JSON.stringify(step.state, null, 2)}</pre></details>}</div>
+  </section>;
 }

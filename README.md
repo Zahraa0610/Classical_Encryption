@@ -46,3 +46,11 @@ or backend/tools/<name>.py; it is registered automatically.
 
 One person: create the repo from this folder and push. Everyone: clone, create a branch,
 merge small working pieces into main often. Each student only touches their own folders.
+
+## Additional labs and tools
+
+- Birthday attack (`/birthday`): bounded collision search using the first 4–24 bits of SHA-256. This demonstrates collisions in truncated fingerprints; it does not find full SHA-256 collisions or decrypt classical ciphers. POST `/api/labs/birthday/attack` with `bits`, `maxAttempts` (2–20,000), and an optional `prefix`.
+- Extended Euclid (`/euclid`): modular inverse calculator with the Euclidean table and a Bézout identity. POST `/api/tools/euclid/inverse` with integer `a` and `modulus`.
+- Hill cipher: 2×2/3×3 matrices, matrix inverse display, and block traces. Implementation and existing tests imported from Hrag06's commit `09ee38c` on `feature/student4`. Hill uses X padding and retains padding on decryption.
+
+The in-app **User guide** manual explains these features. Only completed Practice and Speed Test runs contribute to training results.

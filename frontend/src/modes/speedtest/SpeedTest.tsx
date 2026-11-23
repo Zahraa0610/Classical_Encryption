@@ -30,7 +30,7 @@ async function makeQuestion(choices: CipherInfo[]): Promise<Question> {
 export default function SpeedTest() {
   const [ciphers, setCiphers] = useState<CipherInfo[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
-  const [length, setLength] = useState(10);
+  const [length, setLength] = useState(5);
   const [phase, setPhase] = useState<Phase>("setup");
   const [error, setError] = useState<string>();
 
@@ -51,7 +51,7 @@ export default function SpeedTest() {
     listCiphers()
       .then((list) => {
         if (!Array.isArray(list)) throw new Error();
-        setCiphers(list); setSelected(list.map((c) => c.id));
+        setCiphers(list); setSelected(list.some(c => c.id === "caesar") ? ["caesar"] : list.slice(0, 1).map(c => c.id));
       })
       .catch(() => setError("Could not load the cipher list: the server is not reachable. " +
         "Start Flask (cd backend, then flask --app app run) and reload this page."));
@@ -123,8 +123,8 @@ export default function SpeedTest() {
       <div>
         <h1>Speed Test</h1>
         <p className="muted">
-          A timed mock test. Each question uses a random cipher, a random key and a short word.
-          You are asked either for the result of one step or for the whole ciphertext.
+          Choose the ciphers to include and a test length. Caesar with five questions is a good first test. Each question uses a random key and a short word.
+          You are asked for one calculation step or the whole ciphertext. The timer measures your answer speed; there is no countdown deadline.
         </p>
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (phase === "setup" && ciphers.length) start(); }}>
           <h3>Ciphers</h3>

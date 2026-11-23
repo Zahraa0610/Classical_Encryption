@@ -37,7 +37,7 @@ export default function Dashboard() {
       <div>
         <h1>Dashboard</h1>
         <div className="card">
-          <p>No results yet. Take a <Link to="/speedtest">Speed Test</Link> and your progress will appear here.</p>
+          <h2>No training results yet</h2><p className="muted">Complete a practice run or speed test to see your accuracy and results by cipher. Workbench experiments do not save training results.</p><div className="row"><Link className="button primary" to="/practice">Start practice</Link><Link className="button" to="/speedtest">Set up a speed test</Link></div>
         </div>
       </div>
     );
@@ -46,7 +46,7 @@ export default function Dashboard() {
   return (
     <div>
       <h1>Dashboard</h1>
-
+      <p className="muted">Saved practice and speed-test results. This guest session is shared on the server and resets when it restarts.</p>
       <div className="card">
         <div className="row" style={{ gap: 32 }}>
           <div><div className="muted">Attempts</div><h2 style={{ margin: 0 }}>{total.attempts}</h2></div>
