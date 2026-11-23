@@ -18,14 +18,20 @@ class Mono(CipherModule):
     summary = "Replace every letter with another letter using a scrambled 26-letter alphabet."
 
     def validate_key(self, raw):
+        """Rule: 26 letters, each A-Z exactly once. Lower case is accepted (made upper case)
+        and spaces are ignored, so "qwer tyui ..." is fine. Anything else is explained."""
         if isinstance(raw, dict):
             raw = raw.get("alphabet")
         if not isinstance(raw, str):
             raise InvalidKey("The key must be a text of 26 letters, for example QWERTYUIOPASDFGHJKLZXCVBNM.")
         key = "".join(raw.split()).upper()  # ignore spaces, accept lower case
+        if not key:
+            raise InvalidKey("The key is empty. Type 26 letters, each used once, "
+                             "for example QWERTYUIOPASDFGHJKLZXCVBNM, or press Random key.")
         bad = sorted({ch for ch in key if ch not in PLAIN})
         if bad:
-            raise InvalidKey(f"The key may only contain letters A-Z. Remove: {' '.join(bad)}.")
+            raise InvalidKey(f"The key may only contain letters A-Z (lower case and spaces are fine). "
+                             f"Remove: {' '.join(bad)}.")
         problems = []
         repeated = sorted({ch for ch in key if key.count(ch) > 1})
         missing = [ch for ch in PLAIN if ch not in key]
@@ -34,9 +40,15 @@ class Mono(CipherModule):
         if missing:
             problems.append(f"missing: {', '.join(missing)}")
         if len(key) != 26 or problems:
-            detail = f" ({'; '.join(problems)})" if problems else ""
-            raise InvalidKey(f"The key must use each of the 26 letters exactly once. "
-                             f"It has {len(key)} letters{detail}.")
+            if len(key) < 26:
+                size = f"It is too short: {len(key)} letters instead of 26"
+            elif len(key) > 26:
+                size = f"It is too long: {len(key)} letters instead of 26"
+            else:
+                size = "It has 26 letters, but not all different"
+            raise InvalidKey(f"The key must use each of the 26 letters exactly once, so that every "
+                             f"letter has exactly one partner and decryption can be undone. "
+                             f"{size} ({'; '.join(problems)}).")
         return key
 
     def random_key(self):
@@ -53,7 +65,8 @@ class Mono(CipherModule):
             table = [ord(ch) - 65 for ch in key]          # plain number -> cipher number
             steps = [Step(0, "Build the mapping table",
                           "Write the plain alphabet above the key. Each plain letter is "
-                          "replaced by the key letter written under it.",
+                          "replaced by the key letter written under it. Only letters change; "
+                          "spaces, digits and punctuation are copied as they are.",
                           input=key, output=f"{PLAIN} -> {key}",
                           state={"plain": PLAIN, "cipher": key})]
         else:
@@ -83,6 +96,20 @@ class Mono(CipherModule):
                                   formula=f"{a} -> {b}",
                                   state={"letter": a, "position": n, "result": b},
                                   quizzable=True))
+        verb = "encrypt" if encrypting else "decrypt"
+        if not letters:
+            shown = text if len(text) <= 40 else text[:40] + "..."
+            steps.append(Step(len(steps), f"No letters to {verb}",
+                              "The text has no letters A-Z. Spaces, digits, punctuation and line "
+                              "breaks are never changed, so the output is exactly the input.",
+                              input=shown, output=shown))
+        elif len(letters) > TRACE_LIMIT:
+            rest = len(letters) - TRACE_LIMIT
+            steps.append(Step(len(steps), "The remaining letters",
+                              f"Only the first {TRACE_LIMIT} letters are shown step by step. The other "
+                              f"{rest} letters were {verb}ed with the same table, so the full output "
+                              f"above is complete.",
+                              input=f"{rest} more letters", output="same table"))
         return CipherResult(rebuild(template, out), steps)
 
     def encrypt(self, text, key):

@@ -54,8 +54,9 @@ export function maskFormula(formula?: string | null): string | undefined {
   return undefined;
 }
 
-/** Compare answers ignoring case, spaces and punctuation. */
-export const normalize = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+/** Compare answers ignoring upper/lower case and spaces before or after the answer.
+ *  Everything inside the answer must match: " cat " == "CAT", but "C A T" != "CAT". */
+export const normalize = (s: string) => s.trim().toUpperCase();
 
 /** Turn one encrypt result into a question: ask for one quizzable step or for the
  *  final ciphertext (50/50 when the cipher has quizzable steps). */

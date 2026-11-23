@@ -19,7 +19,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     Promise.all([listAttempts(), listCiphers()])
-      .then(([a, c]) => { setAttempts(Array.isArray(a) ? a : []); setCiphers(c); })
+      .then(([a, c]) => { setAttempts(Array.isArray(a) ? a : []); setCiphers(Array.isArray(c) ? c : []); })
       .catch(() => setError("Could not load your results. Is the Flask server running?"));
   }, []);
 
@@ -51,7 +51,7 @@ export default function Dashboard() {
         <div className="row" style={{ gap: 32 }}>
           <div><div className="muted">Attempts</div><h2 style={{ margin: 0 }}>{total.attempts}</h2></div>
           <div><div className="muted">Questions answered</div><h2 style={{ margin: 0 }}>{total.total}</h2></div>
-          <div><div className="muted">Overall accuracy</div><h2 style={{ margin: 0 }}>{total.accuracy ?? "-"}%</h2></div>
+          <div><div className="muted">Overall accuracy</div><h2 style={{ margin: 0 }}>{total.accuracy === null ? "-" : `${total.accuracy}%`}</h2></div>
         </div>
       </div>
 
@@ -89,7 +89,7 @@ export default function Dashboard() {
                 <td style={{ padding: "6px 0" }}><Link to={`/cipher/${s.cipherId}`}>{name(s.cipherId)}</Link></td>
                 <td>{s.attempts}</td>
                 <td>{s.correct} / {s.total}</td>
-                <td><div className="row" style={{ gap: 8 }}><Bar value={s.accuracy} />{s.accuracy ?? "-"}%</div></td>
+                <td><div className="row" style={{ gap: 8 }}><Bar value={s.accuracy} />{s.accuracy === null ? "-" : `${s.accuracy}%`}</div></td>
                 <td>{fmtSeconds(s.bestMsPerQuestion)}{s.bestMsPerQuestion !== null && " / question"}</td>
                 <td>{fmtSeconds(s.latestMsPerQuestion)}{s.latestMsPerQuestion !== null && " / question"}</td>
               </tr>
