@@ -25,7 +25,7 @@ export default function Practice() {
   const [reviewStep, setReviewStep] = useState<Step | null>(null);
 
   useEffect(() => {
-    listCiphers().then((list) => { setCiphers(list); if (list.length) { setCipherId(list[0].id); setKey(cipherUIs[list[0].id]?.defaultKey ?? ""); } })
+    listCiphers().then((list) => { setCiphers(list); if (list.length) { const first = list.find(c => c.id === "caesar") ?? list[0]; setCipherId(first.id); setKey(cipherUIs[first.id]?.defaultKey ?? ""); } })
       .catch(() => setError("Could not load ciphers. Check that the Flask server is running."));
   }, []);
 
@@ -86,8 +86,9 @@ export default function Practice() {
   }
 
   if (phase === "setup") return <div>
-    <h1>Practice</h1><p className="muted">Work through the cipher steps. Predict each quizzable result, use a hint if needed, then review anything you missed.</p>
+    <h1>Practice</h1><p className="muted">Choose a cipher, set a key, and enter a message. You will work through its calculation and predict selected results. Start with Caesar if you are new.</p>
     <div className="card">
+      <h2>Set up your practice</h2>
       <label className="row">Cipher<select value={cipherId} onChange={(e) => chooseCipher(e.target.value)}>{ciphers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <h3>Key</h3>
       {KeyInput ? <KeyInput value={key} onChange={setKey} error={error || undefined} /> : <div className="row"><input style={{ flex: 1 }} placeholder="Key as JSON or text" value={rawKey} onChange={(e) => setRawKey(e.target.value)} /><button onClick={useRandomKey}>Random key</button></div>}
