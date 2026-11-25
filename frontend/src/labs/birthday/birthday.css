@@ -1,0 +1,8 @@
+.birthday-lab .birthday-slider { display: block; width: 100%; margin: 16px 0; accent-color: var(--accent); }
+.birthday-lab .birthday-stat { font-weight: 600; color: var(--accent); }
+.birthday-lab .birthday-chart { display: block; width: 100%; max-width: 600px; margin: 16px auto; }
+.birthday-lab .birthday-chart text { fill: var(--text); font-family: inherit; font-size: 12px; }
+.birthday-lab .birthday-hash, .birthday-lab .birthday-formula { overflow-wrap: anywhere; }
+.birthday-lab .birthday-result { margin-top: 30px; }
+.birthday-lab .collision-pair > .card { min-width: 0; }
+.birthday-lab .guide-faq > .step-viewer { margin-top: 20px; }
