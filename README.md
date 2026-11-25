@@ -1,56 +1,80 @@
-# CipherLab - starter kit
+# CipherLab
 
-A small working app that all four students build on. Nobody has to wait for anyone.
+CipherLab is an interactive educational web platform for learning classical encryption and hash collision security. Instead of only returning ciphertext, CipherLab walks through every step of each calculation, lets students pin and compare steps side by side, inspect internal matrices and variables, practise predicting steps, and take timed speed tests.
 
-## Run it
+## Install & Run
 
-Terminal 1 (backend, Python 3.11+):
+Run two terminals side by side (Python 3.11+ and Node.js 18+):
 
-    cd backend
-    python -m venv .venv
-    .venv\Scripts\activate          # Windows   (macOS/Linux: source .venv/bin/activate)
-    pip install -r requirements.txt
-    flask --app app run --debug     # http://127.0.0.1:5000
-    pytest                          # run the tests
+### Terminal 1 — Backend (Flask, port 5000)
 
-Terminal 2 (frontend, Node 18+):
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+flask --app app run --debug     # http://127.0.0.1:5000
+```
 
-    cd frontend
-    npm install
-    npm run dev                     # http://localhost:5173
+### Terminal 2 — Frontend (Vite + React, port 5173)
 
-Open http://localhost:5173 and try the "Caesar (demo)" cipher.
+```powershell
+cd frontend
+npm install
+npm run dev                     # http://localhost:5173
+```
 
-## What is already here
+Open `http://localhost:5173` in your browser. Vite proxies all `/api` requests to Flask on port `5000`.
+*(Tip: to let classmates on the same Wi-Fi join a live `/teach` room on your laptop, start Vite with `npm run dev -- --host`.)*
 
-- backend/core/      contract types, text + math helpers, auto-discovery, generic cipher API
-- backend/ciphers/caesar.py   finished demo cipher = the pattern to copy
-- frontend/src/core/  types, api client, theme variables, basic StepViewer and CipherWorkbench
-- frontend/src/ciphers/caesar/   the pattern for a cipher's key input and details panel
+## Run the Tests & Typecheck
 
-## Add a cipher (no shared file to edit)
+Backend unit & integration tests (`pytest`):
 
-1. Create backend/ciphers/<id>.py: subclass CipherModule, end the file with `module = MyCipher()`.
-2. Create backend/tests/test_<id>.py.
-3. Create frontend/src/ciphers/<id>/index.tsx that default-exports a CipherUI.
-   (Until step 3 exists the cipher still works: the key is typed as JSON.)
+```powershell
+cd backend
+pytest
+```
 
-## Add a page (Practice, Speed Test, Dashboard, a lab, a tool)
+Frontend TypeScript check & production build:
 
-Create frontend/src/{modes|labs|tools|pages}/<name>/index.tsx that default-exports
-`{ path: "/my-page", label: "My page", Component: MyPage }`. It appears in the sidebar.
-For backend endpoints, define a Flask `blueprint` variable in backend/labs/<name>.py
-or backend/tools/<name>.py; it is registered automatically.
+```powershell
+cd frontend
+npm run build
+```
 
-## Git
+## Platform Features
 
-One person: create the repo from this folder and push. Everyone: clone, create a branch,
-merge small working pieces into main often. Each student only touches their own folders.
+- **Ciphers (`/cipher/<id>`):** Caesar, Mono-alphabetic, Affine (with two-letter frequency crack), Vigenère, Playfair (5×5 matrix), and Hill (2×2 & 3×3 matrices with modular inverse).
+- **CipherWorkbench:** Inline key validation, live key details preview, `.txt` file load & save, copy output, and one-click "Decrypt/Encrypt this result" round-trip check.
+- **StepViewer & Debugger:** Previous / Next, Play / Pause with `0.5x`–`4x` speed control, scrubber slider, **Pin step** side tray with side-by-side step comparison, **Run to pinned step** (breakpoint mode), and a formatted **Debug inspector** (key/value rows and 2D matrix grids).
+- **Training (`/practice`, `/speedtest`, `/dashboard`):** Step-by-step prediction quizzes with hints and missed-step review, timed multi-cipher mock tests, and per-cipher accuracy/speed analytics with a "Practise this next" recommendation.
+- **Accounts, Guest Mode & Theme:** Sign up, log in, log out, and **Continue as guest** backed by SQLite (`backend/instance/cipherlab.sqlite3`) and `werkzeug.security` password hashing. Every visitor starts as an isolated session guest by default, and light/dark theme preferences are remembered per user.
+- **Tools & Labs:**
+  - **Extended Euclid (`/euclid`):** Step-by-step modular inverse calculator using `extended_gcd` rendered in `StepViewer` (`POST /api/tools/euclid` with `{a, m}`, plus `/api/tools/euclid/inverse` with `{a, modulus}`).
+  - **Birthday Attack Lab (`/birthday`):** Birthday paradox probability calculator and live bounded collision search over truncated SHA-256 fingerprints (`4`–`24` bits, `POST /api/labs/birthday/attack`).
+  - **Classroom Rooms (`/play`, `/teach`):** Live classroom competitions, 1v1 duels, and printable assignments.
 
-## Additional labs and tools
+## How to Add a Cipher (No Shared Files to Edit)
 
-- Birthday attack (`/birthday`): bounded collision search using the first 4–24 bits of SHA-256. This demonstrates collisions in truncated fingerprints; it does not find full SHA-256 collisions or decrypt classical ciphers. POST `/api/labs/birthday/attack` with `bits`, `maxAttempts` (2–20,000), and an optional `prefix`.
-- Extended Euclid (`/euclid`): modular inverse calculator with the Euclidean table and a Bézout identity. POST `/api/tools/euclid/inverse` with integer `a` and `modulus`.
-- Hill cipher: 2×2/3×3 matrices, matrix inverse display, and block traces. Implementation and existing tests imported from Hrag06's commit `09ee38c` on `feature/student4`. Hill uses X padding and retains padding on decryption.
+Everything is auto-discovered from its folder so team branches merge cleanly without conflicts:
 
-The in-app **User guide** manual explains these features. Only completed Practice and Speed Test runs contribute to training results.
+1. **Backend module:** Create `backend/ciphers/<id>.py`, subclass `CipherModule` from `core.types`, implement `validate_key`, `random_key`, `details`, `encrypt`, and `decrypt`, and end the file with:
+   ```python
+   module = MyCipher()
+   ```
+   *(Optional: attach a Flask `Blueprint` to `blueprint` on your class or module for custom endpoints like `/crack`.)*
+2. **Backend tests:** Create `backend/tests/test_<id>.py` and run `pytest`.
+3. **Frontend UI:** Create `frontend/src/ciphers/<id>/index.tsx` default-exporting a `CipherUI` object (`{ id, defaultKey, KeyInput, Details?, extraTabs? }`). Until a custom UI exists, the workbench automatically falls back to a JSON/text key input.
+
+Use `backend/ciphers/caesar.py` and `frontend/src/ciphers/caesar/` as a minimal template.
+
+## How to Add a Page (Mode, Lab, Tool, or Page)
+
+1. **Frontend page:** Create `frontend/src/{modes|labs|tools|pages}/<name>/index.tsx` default-exporting a `PageEntry`:
+   ```tsx
+   const page: PageEntry = { path: "/my-page", label: "My Page", Component: MyPage, order: 60 };
+   export default page;
+   ```
+   It is automatically registered in React Router, the sidebar navigation, and the home overview cards.
+2. **Backend endpoints (optional):** Create `backend/labs/<name>.py` or `backend/tools/<name>.py` and define a Flask `blueprint` variable; `backend/core/registry.py` registers it automatically at startup.
