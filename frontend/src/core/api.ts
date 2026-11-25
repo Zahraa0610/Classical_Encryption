@@ -1,4 +1,4 @@
-import type { ApiError, Attempt, CipherInfo, CipherRun } from "./types";
+import type { ApiError, Attempt, CipherInfo, CipherRun, Me, Theme } from "./types";
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -22,3 +22,12 @@ export const saveAttempt = (a: Attempt) => call<{ ok: boolean }>("/attempts", a)
 export const listAttempts = () => call<Attempt[]>("/attempts");
 // For lab / tool endpoints of your own, e.g. post("/labs/birthday/attack", { bits: 16 })
 export const post = <T,>(path: string, body: unknown) => call<T>(path, body);
+
+// Accounts. Guests are the default: everyone can use the app without signing up.
+export const whoAmI = () => call<Me>("/auth/me");
+export const signUp = (name: string, email: string, password: string) =>
+  call<Me | ApiError>("/auth/signup", { name, email, password });
+export const logIn = (email: string, password: string) => call<Me | ApiError>("/auth/login", { email, password });
+export const logOut = () => call<Me>("/auth/logout", {});
+export const continueAsGuest = () => call<Me>("/auth/guest", {});
+export const saveTheme = (theme: Theme) => call<Me | ApiError>("/auth/theme", { theme });

@@ -48,3 +48,8 @@ export interface Attempt {
   total: number;
   timeMs: number;
 }
+
+// Accounts (added by the platform core; the shapes above are unchanged).
+export type Theme = "light" | "dark";
+export interface User { id: number; name: string; email: string; theme: Theme }
+export interface Me { ok: true; user: User | null; guest: boolean; theme: Theme | null }
