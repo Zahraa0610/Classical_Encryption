@@ -103,7 +103,7 @@ class Playfair(CipherModule):
                 oa, ob = matrix[ra][cb], matrix[rb][ca]
                 rule = "rectangle: swap columns to take the opposite corners"
             output_letters.extend((oa, ob))
-            if i < TRACE_LIMIT:
+            if i < TRACE_LIMIT // 2:  # TRACE_LIMIT counts letters; each pair is two
                 direction = "Encrypt" if encrypting else "Decrypt"
                 steps.append(Step(len(steps), f"{direction} pair {a}{b}",
                                   f"The letters are at row {ra + 1}, column {ca + 1} and row {rb + 1}, column {cb + 1}. Apply the {rule} rule to get {oa}{ob}.",

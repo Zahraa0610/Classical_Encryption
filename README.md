@@ -4,6 +4,10 @@ CipherLab is an interactive educational web platform for learning classical encr
 
 ## Install & Run
 
+**Quick start (macOS / Linux):** `bash start.sh` from this folder starts both servers (it creates `backend/.venv` and runs `npm install` only if needed). Then open `http://localhost:5173`.
+
+Or run the two terminals by hand:
+
 Run two terminals side by side (Python 3.11+ and Node.js 18+):
 
 ### Terminal 1 — Backend (Flask, port 5000)
