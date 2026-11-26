@@ -28,7 +28,9 @@ export interface CipherUI {
   id: string; // same id as the backend module
   defaultKey: unknown;
   KeyInput: ComponentType<KeyInputProps>;
-  Details?: ComponentType<{ details: any }>;
+  // `text` and `mode` are optional extras (the current message and operation) so a
+  // cipher can draw a live preview; existing Details components may ignore them.
+  Details?: ComponentType<{ details: any; text?: string; mode?: "encrypt" | "decrypt" }>;
   extraTabs?: { label: string; Component: ComponentType }[];
 }
 

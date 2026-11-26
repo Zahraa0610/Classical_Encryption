@@ -22,6 +22,13 @@ export default function UserMenu({ me, onChange }: { me: Me | null; onChange: (m
 
   function show(which: "login" | "signup") { setTab(which); setError(""); setPassword(""); setOpen(true); }
 
+  // Other parts of the shell (e.g. the sidebar account card) can open this dialog.
+  useEffect(() => {
+    const onOpen = (e: Event) => show((e as CustomEvent).detail === "login" ? "login" : "signup");
+    window.addEventListener("cipherlab:auth", onOpen);
+    return () => window.removeEventListener("cipherlab:auth", onOpen);
+  }, []);
+
   async function act(fn: () => Promise<Me | { ok: false; error: string }>) {
     setBusy(true); setError("");
     try {
@@ -43,7 +50,6 @@ export default function UserMenu({ me, onChange }: { me: Me | null; onChange: (m
       <span className="user-chip" title={user.email}><span className="avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span>{user.name}</span>
       <button onClick={() => act(logOut)} disabled={busy}>Log out</button>
     </> : <>
-      <span className="user-chip guest" title="Your results are kept for this browser session only."><span className="avatar" aria-hidden="true">?</span>Guest</span>
       <button onClick={() => show("login")}>Log in</button>
       <button className="primary" onClick={() => show("signup")}>Sign up</button>
     </>}
