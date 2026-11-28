@@ -20,7 +20,7 @@ flask --app app run --debug     # http://127.0.0.1:5000
 
 ```powershell
 cd frontend
-npm install
+npm install                     # if dependencies are needed
 npm run dev                     # http://localhost:5173
 ```
 
@@ -80,3 +80,14 @@ Use `backend/ciphers/caesar.py` and `frontend/src/ciphers/caesar/` as a minimal 
    ```
    It is automatically registered in React Router, the sidebar navigation, and the home overview cards.
 2. **Backend endpoints (optional):** Create `backend/labs/<name>.py` or `backend/tools/<name>.py` and define a Flask `blueprint` variable; `backend/core/registry.py` registers it automatically at startup.
+
+
+## Mail verification
+Upon signing up to a new account, the user will be prompted to send a code to the email address they entered. This is through the mailer.py and auth.py files managing sending emails. A code is sent through email to the user. This procedure works if some fields are filled in through the backend terminal with the following commands before starting up the backend:
+
+$env:CIPHERLAB_SMTP_HOST="smtp.gmail.com"
+$env:CIPHERLAB_SMTP_PORT="587"
+$env:CIPHERLAB_SMTP_USER="myname@gmail.com"
+$env:CIPHERLAB_SMTP_PASSWORD="googlepassword"
+
+The google password belongs to myname, activated through the App Passwords section (Requires the account to enable 2FA).
