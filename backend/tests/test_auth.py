@@ -1,6 +1,8 @@
 import pytest
 
 from app import create_app
+from core import auth as auth_module
+from core import db, mailer
 
 
 @pytest.fixture
@@ -10,6 +12,17 @@ def client():
 
 def attempt(correct=2, total=3, cipher="caesar"):
     return {"mode": "practice", "cipherId": cipher, "correct": correct, "total": total, "timeMs": 1200}
+
+
+def sign_up(client, outbox, name="A", email="a@b.co", password="longenough"):
+    """Full two-step sign up: request a code, then enter it."""
+    r = client.post("/api/auth/signup", json={"name": name, "email": email, "password": password})
+    assert r.status_code == 200 and r.get_json()["pending"], r.get_json()
+    return client.post("/api/auth/verify", json={"code": outbox[-1]["code"]})
+
+
+def wrong(code):
+    return f"{(int(code) + 1) % 10 ** 6:06d}"
 
 
 def test_guest_can_save_and_only_sees_own_attempts(client):
@@ -22,9 +35,9 @@ def test_guest_can_save_and_only_sees_own_attempts(client):
     assert other.get("/api/attempts").get_json() == []
 
 
-def test_signup_logout_login_keeps_attempts_and_theme(client):
+def test_signup_logout_login_keeps_attempts_and_theme(client, outbox):
     client.post("/api/attempts", json=attempt(1, 1))  # guest progress moves to the new account
-    r = client.post("/api/auth/signup", json={"name": "Lina", "email": "Lina@Example.com", "password": "secret123"})
+    r = sign_up(client, outbox, "Lina", "Lina@Example.com", "secret123")
     data = r.get_json()
     assert r.status_code == 200 and data["user"]["email"] == "lina@example.com" and not data["guest"]
     assert "password" not in str(data) and "hash" not in str(data)
@@ -42,13 +55,32 @@ def test_signup_logout_login_keeps_attempts_and_theme(client):
     assert [a["correct"] for a in client.get("/api/attempts").get_json()] == [1, 3]
 
 
-def test_password_is_hashed(client):
-    from core import db
+def test_signup_only_creates_user_after_code(client, outbox):
     app = create_app()
     c = app.test_client()
-    c.post("/api/auth/signup", json={"name": "A", "email": "a@b.co", "password": "plaintext-pw"})
+    r = c.post("/api/auth/signup", json={"name": "A", "email": "fake@nowhere.zz", "password": "longenough"})
+    data = r.get_json()
+    assert r.status_code == 200 and data["pending"] and data["email"] == "fake@nowhere.zz"
+    assert outbox[-1]["to"] == "fake@nowhere.zz" and len(outbox[-1]["code"]) == 6
+    me = c.get("/api/auth/me").get_json()
+    assert me["guest"] and me["pendingEmail"] == "fake@nowhere.zz"
+    with app.app_context(), db.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+        stored = conn.execute("SELECT code_hash FROM pending_signups").fetchone()[0]
+    assert outbox[-1]["code"] not in stored
+    # Not verified yet: logging in only offers to resume verification.
+    r = c.post("/api/auth/login", json={"email": "fake@nowhere.zz", "password": "longenough"})
+    assert r.status_code == 403 and r.get_json()["needsVerification"]
+    assert c.post("/api/auth/login", json={"email": "fake@nowhere.zz", "password": "nope-nope"}).status_code == 401
+
+
+def test_password_is_hashed(outbox):
+    app = create_app()
+    c = app.test_client()
+    sign_up(c, outbox, password="plaintext-pw")
     with app.app_context(), db.connect() as conn:
         stored = conn.execute("SELECT password_hash FROM users").fetchone()[0]
+        assert conn.execute("SELECT COUNT(*) FROM pending_signups").fetchone()[0] == 0
     assert "plaintext-pw" not in stored and stored.startswith(("scrypt:", "pbkdf2:"))
 
 
@@ -58,21 +90,81 @@ def test_password_is_hashed(client):
     {"name": "A", "email": "a@b.co", "password": "short"},
     {"name": "A", "email": "a@b.co"},
 ])
-def test_signup_validation(client, body):
+def test_signup_validation(client, outbox, body):
     r = client.post("/api/auth/signup", json=body)
-    assert r.status_code == 400 and r.get_json()["ok"] is False
+    assert r.status_code == 400 and r.get_json()["ok"] is False and outbox == []
 
 
-def test_duplicate_email(client):
+def test_duplicate_email(client, outbox):
+    assert sign_up(client, outbox).status_code == 200
     body = {"name": "A", "email": "a@b.co", "password": "longenough"}
-    assert client.post("/api/auth/signup", json=body).status_code == 200
     assert create_app().test_client().post("/api/auth/signup", json=body).status_code == 409
 
 
-def test_guest_theme_and_continue_as_guest(client):
+def test_wrong_code_and_attempt_limit(client, outbox):
+    client.post("/api/auth/signup", json={"name": "A", "email": "a@b.co", "password": "longenough"})
+    code = outbox[-1]["code"]
+    assert client.post("/api/auth/verify", json={"code": "12ab"}).status_code == 400
+    for left in range(auth_module.MAX_CODE_ATTEMPTS - 1, 0, -1):
+        r = client.post("/api/auth/verify", json={"code": wrong(code)})
+        assert r.status_code == 400 and f"{left} tr" in r.get_json()["error"]
+    assert client.post("/api/auth/verify", json={"code": wrong(code)}).status_code == 429
+    # Locked: even the right code fails until a new one is sent.
+    assert client.post("/api/auth/verify", json={"code": code}).status_code == 429
+
+
+def test_resend_cooldown_and_new_code(client, outbox, monkeypatch):
+    client.post("/api/auth/signup", json={"name": "A", "email": "a@b.co", "password": "longenough"})
+    first = outbox[-1]["code"]
+    r = client.post("/api/auth/resend")
+    assert r.status_code == 429 and r.get_json()["retryIn"] > 0 and len(outbox) == 1
+    now = db.now_ms()
+    monkeypatch.setattr(db, "now_ms", lambda: now + auth_module.RESEND_COOLDOWN_MS + 1)
+    assert client.post("/api/auth/resend").status_code == 200 and len(outbox) == 2
+    second = outbox[-1]["code"]
+    if first != second:
+        assert client.post("/api/auth/verify", json={"code": first}).status_code == 400
+    assert client.post("/api/auth/verify", json={"code": second}).get_json()["user"]["email"] == "a@b.co"
+
+
+def test_expired_code(client, outbox, monkeypatch):
+    client.post("/api/auth/signup", json={"name": "A", "email": "a@b.co", "password": "longenough"})
+    now = db.now_ms()
+    monkeypatch.setattr(db, "now_ms", lambda: now + auth_module.CODE_TTL_MS + 1)
+    assert client.post("/api/auth/verify", json={"code": outbox[-1]["code"]}).status_code == 410
+
+
+def test_other_browser_cannot_hijack_pending_signup(client, outbox):
+    client.post("/api/auth/signup", json={"name": "Victim", "email": "v@b.co", "password": "victim-pw"})
+    victim_code = outbox[-1]["code"]
+    attacker = create_app().test_client()
+    # Same email within the cooldown is refused, and a stranger has no pending sign-up to verify.
+    assert attacker.post("/api/auth/signup", json={"name": "X", "email": "v@b.co",
+                                                    "password": "attacker"}).status_code == 429
+    assert attacker.post("/api/auth/verify", json={"code": victim_code}).status_code == 404
+    assert client.post("/api/auth/verify", json={"code": victim_code}).get_json()["user"]["name"] == "Victim"
+
+
+def test_cancel_signup(client, outbox):
+    client.post("/api/auth/signup", json={"name": "A", "email": "a@b.co", "password": "longenough"})
+    assert client.post("/api/auth/cancel-signup").get_json()["pendingEmail"] is None
+    assert client.post("/api/auth/verify", json={"code": outbox[-1]["code"]}).status_code == 404
+    # The address is free again straight away.
+    assert sign_up(client, outbox).status_code == 200
+
+
+def test_mail_failure_leaves_nothing_behind(client, monkeypatch):
+    def boom(*args):
+        raise mailer.MailError("smtp down")
+    monkeypatch.setattr(mailer, "send_verification_code", boom)
+    r = client.post("/api/auth/signup", json={"name": "A", "email": "a@b.co", "password": "longenough"})
+    assert r.status_code == 502 and client.get("/api/auth/me").get_json()["pendingEmail"] is None
+
+
+def test_guest_theme_and_continue_as_guest(client, outbox):
     assert client.post("/api/auth/theme", json={"theme": "light"}).get_json()["theme"] == "light"
     assert client.post("/api/auth/theme", json={"theme": "pink"}).status_code == 400
-    client.post("/api/auth/signup", json={"name": "A", "email": "a@b.co", "password": "longenough"})
+    sign_up(client, outbox)
     g = client.post("/api/auth/guest").get_json()
     assert g["guest"] and g["user"] is None
 
