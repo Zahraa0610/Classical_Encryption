@@ -73,7 +73,9 @@ function Birthday() {
   function resetResult() { setResult(null); setError(""); }
 
   async function run(event: React.FormEvent) {
-    event.preventDefault(); setBusy(true); setError(""); setResult(null);
+    // The previous result stays until the new one arrives: removing it first made the page
+    // shorter and the browser jumped up.
+    event.preventDefault(); setBusy(true); setError("");
     try {
       const res = await post<Result | ApiError>("/labs/birthday/attack", { bits, maxAttempts: limit, prefix });
       if (!res.ok) setError(res.error); else setResult(res);
@@ -93,8 +95,10 @@ function Birthday() {
       <input id="birthday-people" className="birthday-slider" type="range" min={0} max={100} value={people} onChange={e => setPeople(Number(e.target.value))} />
       <button type="button" onClick={() => setPeople(23)}>Try 23 people</button>
       {probabilityError && <p className="error" role="alert">{probabilityError}</p>}
-      <div aria-live="polite">{probability?.people === people ? <>
-        <p className="birthday-stat">{percent(probability.probability)} chance of a shared birthday</p>
+      {/* Keep the last chart on screen while the next value loads: swapping it for a
+          "Calculating" line on every slider step made the chart flicker and the page jump. */}
+      <div aria-live="polite">{probability ? <>
+        <p className="birthday-stat">With {probability.people} people: {percent(probability.probability)} chance of a shared birthday</p>
         <p>{probability.pairs.toLocaleString()} possible pairs. Each person can match anyone already in the group.</p>
         <BirthdayChart data={probability} />
       </> : !probabilityError && <p>Calculating probability…</p>}</div>
@@ -130,7 +134,7 @@ function Birthday() {
       </div>
     </div>
 
-    <div aria-live="polite">{result && <section className="card birthday-result">
+    <div aria-live="polite">{result && <section className={busy ? "card birthday-result is-stale" : "card birthday-result"} aria-busy={busy}>
       <div className="eyebrow">EXPERIMENT RESULT / {result.bits} BITS</div>
       <h2>{result.found ? "Collision found!" : "No collision this time"}</h2>
       <p>{result.attempts.toLocaleString()} messages checked · {result.unique.toLocaleString()} distinct fingerprints stored · {result.space.toLocaleString()} possible fingerprints.</p>
