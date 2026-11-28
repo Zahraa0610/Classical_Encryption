@@ -38,10 +38,6 @@ def create_app(config: dict | None = None) -> Flask:
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
-        # Email for sign-up verification codes (see core/mailer.py). Empty host = print to console.
-        **{k: os.environ.get(k, "") for k in (
-            "CIPHERLAB_SMTP_HOST", "CIPHERLAB_SMTP_PORT", "CIPHERLAB_SMTP_USER",
-            "CIPHERLAB_SMTP_PASSWORD", "CIPHERLAB_SMTP_FROM")},
     )
     app.config.update(config or {})
     app.register_blueprint(api)
