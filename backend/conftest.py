@@ -9,6 +9,7 @@ SMTP_VARS = ("CIPHERLAB_SMTP_HOST", "CIPHERLAB_SMTP_PORT", "CIPHERLAB_SMTP_USER"
 @pytest.fixture(autouse=True)
 def _cipherlab_db(tmp_path, monkeypatch):
     monkeypatch.setenv("CIPHERLAB_DB", str(tmp_path / "cipherlab.sqlite3"))
+    monkeypatch.setenv("CIPHERLAB_MAIL_FILE", str(tmp_path / "no-mail.env"))  # ignore the real mail.env
     for var in SMTP_VARS:
         monkeypatch.delenv(var, raising=False)
 

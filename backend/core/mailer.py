@@ -1,7 +1,7 @@
 """Sends the sign-up verification code.
-rzpg ncum tlms frtn
-Real email is sent over SMTP when CIPHERLAB_SMTP_HOST is set. Configure it with
-environment variables, for example a Gmail account with an App Password:
+Real email is sent over SMTP when CIPHERLAB_SMTP_HOST is set. Put the settings in
+backend/instance/mail.env (git-ignored, never committed) or set them as environment
+variables, for example a Gmail account with an App Password:
 
     CIPHERLAB_SMTP_HOST=smtp.gmail.com
     CIPHERLAB_SMTP_PORT=587            # 587 = STARTTLS, 465 = SSL
@@ -56,7 +56,11 @@ def send_verification_code(to_email: str, name: str, code: str, minutes_valid: i
             if port != 465:
                 server.starttls(context=context)
             if user:
-                server.login(user, _config("CIPHERLAB_SMTP_PASSWORD"))
+                # Google shows app passwords as "abcd efgh ijkl mnop"; the spaces are not part of it.
+                password = _config("CIPHERLAB_SMTP_PASSWORD")
+                if "gmail" in host.lower():
+                    password = password.replace(" ", "")
+                server.login(user, password)
             server.send_message(msg)
     except (OSError, smtplib.SMTPException, ValueError) as exc:
         current_app.logger.error("Could not send verification email to %s: %s", to_email, exc)

@@ -55,7 +55,7 @@ npm run build
 - **Training (`/practice`, `/speedtest`, `/dashboard`):** Step-by-step prediction quizzes with hints and missed-step review, timed multi-cipher mock tests, and per-cipher accuracy/speed analytics with a "Practise this next" recommendation.
 - **Accounts, Guest Mode & Theme:** Sign up, log in, log out, and **Continue as guest** backed by SQLite (`backend/instance/cipherlab.sqlite3`) and `werkzeug.security` password hashing. Every visitor starts as an isolated session guest by default, and light/dark theme preferences are remembered per user.
   - **Email verification:** Sign up is limited to `@mail.aub.edu` addresses and emails a 6-digit code (valid 15 min, 5 tries, one resend per minute). The details wait in a `pending_signups` table and the account is only created once the code is entered, so fake addresses never become users; unconfirmed sign-ups are deleted after 24 h.
-  - **Sending real email:** set `CIPHERLAB_SMTP_HOST`, `CIPHERLAB_SMTP_PORT` (587 STARTTLS / 465 SSL), `CIPHERLAB_SMTP_USER`, `CIPHERLAB_SMTP_PASSWORD` and optionally `CIPHERLAB_SMTP_FROM` before starting Flask (e.g. Gmail: `smtp.gmail.com`, port 587, with an [App Password](https://myaccount.google.com/apppasswords)). Without them, the code is printed in the Flask terminal so local development works offline.
+  - **Sending real email:** fill in `backend/instance/mail.env` (see "Mail verification" below) or set `CIPHERLAB_SMTP_HOST`, `CIPHERLAB_SMTP_PORT` (587 STARTTLS / 465 SSL), `CIPHERLAB_SMTP_USER`, `CIPHERLAB_SMTP_PASSWORD` and optionally `CIPHERLAB_SMTP_FROM` before starting Flask (e.g. Gmail: `smtp.gmail.com`, port 587, with an [App Password](https://myaccount.google.com/apppasswords)). Without them, the code is printed in the Flask terminal so local development works offline.
 - **Tools & Labs:**
   - **Extended Euclid (`/euclid`):** Step-by-step modular inverse calculator using `extended_gcd` rendered in `StepViewer` (`POST /api/tools/euclid` with `{a, m}`, plus `/api/tools/euclid/inverse` with `{a, modulus}`).
   - **Birthday Attack Lab (`/birthday`):** Birthday paradox probability calculator and live bounded collision search over truncated SHA-256 fingerprints (`4`–`24` bits, `POST /api/labs/birthday/attack`).
@@ -89,24 +89,12 @@ Use `backend/ciphers/caesar.py` and `frontend/src/ciphers/caesar/` as a minimal 
 ## Mail verification
 Only AUB student addresses can sign up: the email must end in `@mail.aub.edu` (checked in `backend/core/auth.py`, `ALLOWED_EMAIL_DOMAIN`). Upon signing up, the user is emailed a 6-digit code and the account is only created once they enter it. Sending is handled by `backend/core/mailer.py` and `backend/core/auth.py`.
 
-To send real emails, set these in the backend terminal before starting Flask. Without them, the code is printed in the Flask terminal instead.
-
-Windows (PowerShell):
-
-```powershell
-$env:CIPHERLAB_SMTP_HOST="smtp.gmail.com"
-$env:CIPHERLAB_SMTP_PORT="587"
-$env:CIPHERLAB_SMTP_USER="myname@gmail.com"
-$env:CIPHERLAB_SMTP_PASSWORD="googlepassword"
-```
-
-macOS / Linux:
+To send real emails, copy `backend/mail.env.example` to `backend/instance/mail.env` and fill in the Gmail address and its App Password, then restart the backend. `backend/instance/` is git-ignored, so the password never goes to GitHub. On startup the backend prints whether email is on. Check the setup with:
 
 ```bash
-export CIPHERLAB_SMTP_HOST="smtp.gmail.com"
-export CIPHERLAB_SMTP_PORT="587"
-export CIPHERLAB_SMTP_USER="myname@gmail.com"
-export CIPHERLAB_SMTP_PASSWORD="googlepassword"
+cd backend && .venv/bin/python -m flask --app app send-test-email you@mail.aub.edu
 ```
 
-The password is a Google **App Password** for that Gmail account, created in the App Passwords section (the account needs 2-step verification turned on). It is not the normal Gmail password. Never commit it to the repo.
+Until the file is filled in, the code is printed in the Flask terminal instead. Environment variables with the same names (`CIPHERLAB_SMTP_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_FROM`) override the file, for example `export CIPHERLAB_SMTP_USER=...` on macOS/Linux or `$env:CIPHERLAB_SMTP_USER="..."` in PowerShell.
+
+The password is a Google **App Password**, created at https://myaccount.google.com/apppasswords (the account needs 2-step verification turned on). It is not the normal Gmail password. Never write it into a file that is committed.

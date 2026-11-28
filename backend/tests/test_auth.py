@@ -192,3 +192,31 @@ def test_signup_requires_aub_email(client, outbox, email):
 def test_signup_accepts_aub_email_any_case(client, outbox):
     r = sign_up(client, outbox, email="Lina.Haddad@MAIL.AUB.EDU")
     assert r.get_json()["user"]["email"] == "lina.haddad@mail.aub.edu"
+
+
+def test_mail_settings_file_and_env_override(tmp_path, monkeypatch):
+    from app import _mail_settings
+    f = tmp_path / "mail.env"
+    f.write_text('# comment\nCIPHERLAB_SMTP_HOST=smtp.gmail.com\nCIPHERLAB_SMTP_USER="team@gmail.com"\n'
+                 "CIPHERLAB_SMTP_PASSWORD=abcd efgh ijkl mnop\nUNRELATED=x\n", encoding="utf-8")
+    monkeypatch.setenv("CIPHERLAB_MAIL_FILE", str(f))
+    s = _mail_settings(str(tmp_path))
+    assert s["CIPHERLAB_SMTP_HOST"] == "smtp.gmail.com" and s["CIPHERLAB_SMTP_USER"] == "team@gmail.com"
+    assert s["CIPHERLAB_SMTP_PASSWORD"] == "abcd efgh ijkl mnop" and "UNRELATED" not in s
+    monkeypatch.setenv("CIPHERLAB_SMTP_USER", "other@gmail.com")  # an exported value wins
+    assert _mail_settings(str(tmp_path))["CIPHERLAB_SMTP_USER"] == "other@gmail.com"
+
+
+def test_mail_settings_missing_file_means_email_off(tmp_path, monkeypatch):
+    from app import _mail_settings
+    monkeypatch.setenv("CIPHERLAB_MAIL_FILE", str(tmp_path / "missing.env"))
+    assert _mail_settings(str(tmp_path))["CIPHERLAB_SMTP_HOST"] == ""
+
+
+def test_gmail_without_password_keeps_email_off(tmp_path, monkeypatch):
+    from app import _mail_settings
+    f = tmp_path / "mail.env"
+    f.write_text("CIPHERLAB_SMTP_HOST=smtp.gmail.com\nCIPHERLAB_SMTP_PORT=587\nCIPHERLAB_SMTP_USER=\n"
+                 "CIPHERLAB_SMTP_PASSWORD=\n", encoding="utf-8")
+    monkeypatch.setenv("CIPHERLAB_MAIL_FILE", str(f))
+    assert _mail_settings(str(tmp_path))["CIPHERLAB_SMTP_HOST"] == ""
