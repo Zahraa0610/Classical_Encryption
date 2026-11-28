@@ -214,19 +214,46 @@ export const forgetPlayer = (code: string) => writeStore(playerKey(code), null);
 
 const TEACHER_KEY = "cipherlab.teacher";
 let pendingTeacher: Promise<string> | null = null;
-/** The professor's token for this browser, created on first use. Concurrent callers
- *  (React StrictMode runs effects twice) share one request, so only one token exists. */
+/** This browser's host token for Teach. Anyone can host: when logged in, the server ties
+ *  hosting to the account (so rooms follow you to any device) and the token only matters
+ *  for guests. The saved token is checked with the server each time a Teach page opens;
+ *  if it is refused (the rooms database was reset, or it belongs to an account that has
+ *  logged out) a new one replaces it. Concurrent callers (React StrictMode runs effects
+ *  twice) share one request. */
 export function teacherToken(): Promise<string> {
-  const saved = readStore(TEACHER_KEY);
-  if (saved) return Promise.resolve(saved);
   if (!pendingTeacher) {
-    pendingTeacher = roomsApi.teacher()
-      .then(({ teacherToken: token }) => { writeStore(TEACHER_KEY, token); return token; })
-      .finally(() => { pendingTeacher = null; });
+    pendingTeacher = (async () => {
+      const saved = readStore(TEACHER_KEY);
+      if (saved) {
+        try {
+          await roomsApi.mine(saved);
+          return saved;
+        } catch (e) {
+          // Only a refused token is replaced; offline and other errors are reported as usual.
+          if (!(e instanceof RoomError && e.status === 403)) throw e;
+        }
+      }
+      const { teacherToken: token } = await roomsApi.teacher();
+      writeStore(TEACHER_KEY, token);
+      return token;
+    })().finally(() => { pendingTeacher = null; });
   }
   return pendingTeacher;
 }
-export const peekTeacherToken = () => readStore(TEACHER_KEY);
+
+/** teacherToken() for host screens: null while checking, then the token or an error. */
+export function useTeacherToken(): { token: string | null; error: RoomError | null } {
+  const [token, setToken] = useState<string | null>(null);
+  const [error, setError] = useState<RoomError | null>(null);
+  useEffect(() => {
+    let live = true;
+    teacherToken()
+      .then((t) => { if (live) setToken(t); })
+      .catch((e) => { if (live) setError(e instanceof RoomError ? e : new RoomError(OFFLINE, 0, "offline")); });
+    return () => { live = false; };
+  }, []);
+  return { token, error };
+}
 
 // ------------------------------------------------------------------ polling
 /** Poll the room state about once per second. Keeps the last good state while offline,

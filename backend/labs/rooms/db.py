@@ -19,6 +19,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS teachers (
     id          INTEGER PRIMARY KEY,
     token_hash  TEXT NOT NULL UNIQUE,
+    user_id     INTEGER UNIQUE,                  -- the logged-in account hosting as this teacher
     created_at  INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS rooms (
@@ -120,6 +121,10 @@ def _migrate(conn):
     columns = {row[1] for row in conn.execute("PRAGMA table_info(questions)")}
     if "opened_at" not in columns:
         conn.execute("ALTER TABLE questions ADD COLUMN opened_at INTEGER")
+    teacher_columns = {row[1] for row in conn.execute("PRAGMA table_info(teachers)")}
+    if "user_id" not in teacher_columns:
+        conn.execute("ALTER TABLE teachers ADD COLUMN user_id INTEGER")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS teachers_user_id ON teachers(user_id)")
 
 
 @contextmanager

@@ -7,7 +7,7 @@ import json
 import random
 import re
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, session
 
 from core.registry import load_ciphers
 
@@ -54,12 +54,57 @@ def token() -> str:
     return value
 
 
+def _account_id():
+    """The logged-in CipherLab account (core/auth keeps it in the signed session), or None."""
+    user_id = session.get("user_id")
+    return user_id if isinstance(user_id, int) else None
+
+
+def _token_teacher(db):
+    raw = request.headers.get("X-Room-Token", "").strip()
+    if not raw:
+        return None
+    return db.execute("SELECT * FROM teachers WHERE token_hash = ?", (store.hash_token(raw),)).fetchone()
+
+
 def teacher(db):
-    row = db.execute("SELECT * FROM teachers WHERE token_hash = ?",
-                     (store.hash_token(token()),)).fetchone()
-    if row is None:
-        raise Problem("This professor token is not known to the server.", 403, "forbidden")
-    return row
+    """The caller as a room host. There is no professor check: anyone can host.
+
+    Logged in: the host is the account, so its rooms and assignments work from any
+    browser or device. The first time, rooms made as a guest in this browser move into
+    the account. Guest: the host is this browser's X-Room-Token; a token that already
+    belongs to an account is refused (after logging out, the browser gets a new one).
+    """
+    account = _account_id()
+    by_token = _token_teacher(db)
+    if account is not None:
+        row = db.execute("SELECT * FROM teachers WHERE user_id = ?", (account,)).fetchone()
+        if row is not None:
+            return row
+        if by_token is not None and by_token["user_id"] is None:
+            db.execute("UPDATE teachers SET user_id = ? WHERE id = ?", (account, by_token["id"]))
+            teacher_id = by_token["id"]
+        else:
+            teacher_id = db.execute(
+                "INSERT INTO teachers (token_hash, user_id, created_at) VALUES (?, ?, ?)",
+                (store.hash_token(store.new_token()), account, store.now_ms())).lastrowid
+        return db.execute("SELECT * FROM teachers WHERE id = ?", (teacher_id,)).fetchone()
+    token()  # a guest without a token gets the usual "Missing token" answer
+    if by_token is None or by_token["user_id"] is not None:
+        raise Problem("This browser's host id is not known to the server. Reload the page.",
+                      403, "forbidden")
+    return by_token
+
+
+def _is_host(db, room):
+    """Read-only version of teacher(): never creates or links anything."""
+    account = _account_id()
+    if account is not None:
+        row = db.execute("SELECT id FROM teachers WHERE user_id = ?", (account,)).fetchone()
+        if row is not None and row["id"] == room["teacher_id"]:
+            return True
+    t = _token_teacher(db)
+    return t is not None and t["user_id"] is None and t["id"] == room["teacher_id"]
 
 
 # -------------------------------------------------------------------- rooms ---
@@ -87,16 +132,17 @@ def load_room(db, code):
 
 
 def who(db, room):
-    """('host', None) for the room's professor, ('player', row) for a player, else 403."""
-    token_hash = store.hash_token(token())
-    if room["teacher_id"] is not None:
-        t = db.execute("SELECT id FROM teachers WHERE token_hash = ?", (token_hash,)).fetchone()
-        if t is not None and t["id"] == room["teacher_id"]:
-            return "host", None
-    p = db.execute("SELECT * FROM players WHERE token_hash = ? AND room_id = ?",
-                   (token_hash, room["id"])).fetchone()
-    if p is not None:
-        return "player", p
+    """('player', row) for a player, ('host', None) for whoever created the room, else 403.
+    Players are checked first, so the host can also join their own room from another tab."""
+    raw = request.headers.get("X-Room-Token", "").strip()
+    if raw:
+        p = db.execute("SELECT * FROM players WHERE token_hash = ? AND room_id = ?",
+                       (store.hash_token(raw), room["id"])).fetchone()
+        if p is not None:
+            return "player", p
+    if room["teacher_id"] is not None and _is_host(db, room):
+        return "host", None
+    token()  # no token and not the host: the usual "Missing token" answer
     raise Problem("You are not in this room any more (the professor may have removed you). "
                   "Join again with the code.", 403, "forbidden")
 
@@ -104,7 +150,7 @@ def who(db, room):
 def require_host(db, room):
     role, _ = who(db, room)
     if role != "host":
-        raise Problem("Only the professor who created this room can do that.", 403, "forbidden")
+        raise Problem("Only the person who created this room can do that.", 403, "forbidden")
 
 
 def require_player(db, room):
