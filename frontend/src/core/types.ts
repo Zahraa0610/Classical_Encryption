@@ -54,4 +54,7 @@ export interface Attempt {
 // Accounts (added by the platform core; the shapes above are unchanged).
 export type Theme = "light" | "dark";
 export interface User { id: number; name: string; email: string; theme: Theme }
-export interface Me { ok: true; user: User | null; guest: boolean; theme: Theme | null }
+export interface Me { ok: true; user: User | null; guest: boolean; theme: Theme | null; pendingEmail?: string | null }
+// Sign up step 1 succeeded: a 6-digit code was emailed; nobody is logged in yet.
+export interface PendingSignup { ok: true; pending: true; email: string; resendIn: number; expiresIn: number }
+export interface AuthError extends ApiError { needsVerification?: boolean; email?: string; resendIn?: number; retryIn?: number }
