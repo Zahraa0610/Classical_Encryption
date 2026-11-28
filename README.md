@@ -54,8 +54,7 @@ npm run build
 - **StepViewer & Debugger:** Previous / Next, Play / Pause with `0.5x`–`4x` speed control, scrubber slider, **Pin step** side tray with side-by-side step comparison, **Run to pinned step** (breakpoint mode), and a formatted **Debug inspector** (key/value rows and 2D matrix grids).
 - **Training (`/practice`, `/speedtest`, `/dashboard`):** Step-by-step prediction quizzes with hints and missed-step review, timed multi-cipher mock tests, and per-cipher accuracy/speed analytics with a "Practise this next" recommendation.
 - **Accounts, Guest Mode & Theme:** Sign up, log in, log out, and **Continue as guest** backed by SQLite (`backend/instance/cipherlab.sqlite3`) and `werkzeug.security` password hashing. Every visitor starts as an isolated session guest by default, and light/dark theme preferences are remembered per user.
-  - **Email verification:** Sign up is limited to `@mail.aub.edu` addresses and emails a 6-digit code (valid 15 min, 5 tries, one resend per minute). The details wait in a `pending_signups` table and the account is only created once the code is entered, so fake addresses never become users; unconfirmed sign-ups are deleted after 24 h.
-  - **Sending real email:** set `CIPHERLAB_SMTP_HOST`, `CIPHERLAB_SMTP_PORT` (587 STARTTLS / 465 SSL), `CIPHERLAB_SMTP_USER`, `CIPHERLAB_SMTP_PASSWORD` and optionally `CIPHERLAB_SMTP_FROM` before starting Flask (e.g. Gmail: `smtp.gmail.com`, port 587, with an [App Password](https://myaccount.google.com/apppasswords)). Without them, the code is printed in the Flask terminal so local development works offline.
+  - **AUB accounts only:** Sign up only accepts `@mail.aub.edu` addresses (`ALLOWED_EMAIL_DOMAIN` in `backend/core/auth.py`). The account is created and logged in straight away; no email is sent, so the address's format is checked but not that the inbox exists.
 - **Tools & Labs:**
   - **Extended Euclid (`/euclid`):** Step-by-step modular inverse calculator using `extended_gcd` rendered in `StepViewer` (`POST /api/tools/euclid` with `{a, m}`, plus `/api/tools/euclid/inverse` with `{a, modulus}`).
   - **Birthday Attack Lab (`/birthday`):** Birthday paradox probability calculator and live bounded collision search over truncated SHA-256 fingerprints (`4`–`24` bits, `POST /api/labs/birthday/attack`).
@@ -86,27 +85,7 @@ Use `backend/ciphers/caesar.py` and `frontend/src/ciphers/caesar/` as a minimal 
 2. **Backend endpoints (optional):** Create `backend/labs/<name>.py` or `backend/tools/<name>.py` and define a Flask `blueprint` variable; `backend/core/registry.py` registers it automatically at startup.
 
 
-## Mail verification
-Only AUB student addresses can sign up: the email must end in `@mail.aub.edu` (checked in `backend/core/auth.py`, `ALLOWED_EMAIL_DOMAIN`). Upon signing up, the user is emailed a 6-digit code and the account is only created once they enter it. Sending is handled by `backend/core/mailer.py` and `backend/core/auth.py`.
+## AUB email sign up
+Only AUB student addresses can sign up: the email must end in `@mail.aub.edu`. Anything else (for example `@gmail.com`, `@aub.edu`) is rejected with a message asking for the AUB address. The check is `ALLOWED_EMAIL_DOMAIN` in `backend/core/auth.py`.
 
-To send real emails, set these in the backend terminal before starting Flask. Without them, the code is printed in the Flask terminal instead.
-
-Windows (PowerShell):
-
-```powershell
-$env:CIPHERLAB_SMTP_HOST="smtp.gmail.com"
-$env:CIPHERLAB_SMTP_PORT="587"
-$env:CIPHERLAB_SMTP_USER="myname@gmail.com"
-$env:CIPHERLAB_SMTP_PASSWORD="googlepassword"
-```
-
-macOS / Linux:
-
-```bash
-export CIPHERLAB_SMTP_HOST="smtp.gmail.com"
-export CIPHERLAB_SMTP_PORT="587"
-export CIPHERLAB_SMTP_USER="myname@gmail.com"
-export CIPHERLAB_SMTP_PASSWORD="googlepassword"
-```
-
-The password is a Google **App Password** for that Gmail account, created in the App Passwords section (the account needs 2-step verification turned on). It is not the normal Gmail password. Never commit it to the repo.
+No verification email is sent. Proving that an inbox really exists needs an emailed code, which needs a sending account and its password set up on whichever machine runs the app, so the team chose the simpler domain check for this project.
