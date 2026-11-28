@@ -32,12 +32,12 @@ def _make(pool, direction, rnd) -> dict:
 
 
 def _load(db, assignment_id):
-    """The assignment, if it exists and belongs to the caller's teacher token."""
+    """The assignment, if it exists and belongs to the caller (their account, or a guest's token)."""
     t = teacher(db)
     row = db.execute("SELECT * FROM assignments WHERE id = ?", (assignment_id,)).fetchone()
     if row is None or row["teacher_id"] != t["id"]:
         # same answer for "missing" and "not yours", so ids cannot be probed
-        raise Problem("There is no such assignment in this browser.", 404, "not_found")
+        raise Problem("There is no such assignment in your account or this browser.", 404, "not_found")
     return row
 
 

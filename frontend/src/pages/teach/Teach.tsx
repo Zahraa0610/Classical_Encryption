@@ -8,7 +8,7 @@ import { AssignmentBuilder, AssignmentsCard } from "./Assignment";
 import { Leaderboard, OfflineBanner, Podium, Review, Timer } from "../play/RoomWidgets";
 import {
   type MyRoom, type RoomMode, type RoomState, RoomError, OFFLINE,
-  cleanCode, peekTeacherToken, roomsApi, teacherToken, useRoomState,
+  cleanCode, roomsApi, teacherToken, useRoomState, useTeacherToken,
 } from "../play/roomsApi";
 
 export default function Teach() {
@@ -36,7 +36,7 @@ function TeachHome({ open, openAssignment }: { open: (code: string) => void; ope
       <h1>Teach</h1>
       <p className="muted">
         Create a room, show the join code to your students, and start when everyone is in.
-        No accounts: this browser remembers the rooms you create.
+        Anyone can host. Log in to keep your rooms on every device; as a guest, this browser remembers them.
       </p>
       {error && <div className="rl-banner">{error}</div>}
       {token && <CreateRoom token={token} onCreated={open} />}
@@ -166,7 +166,7 @@ function MyRooms({ token }: { token: string }) {
 
 // ------------------------------------------------------------------- host
 function HostRoom({ code }: { code: string }) {
-  const token = peekTeacherToken();
+  const { token, error: tokenError } = useTeacherToken();
   const { state, error, refresh, serverNow } = useRoomState(code, token);
   const [actionError, setActionError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -177,10 +177,12 @@ function HostRoom({ code }: { code: string }) {
   }
 
   const back = <Link to="/teach">&larr; All my rooms</Link>;
-  if (!token || error?.fatal) {
-    const why = !token || error?.status === 403
-      ? "This room was created in another browser, so this one cannot control it."
-      : error?.message;
+  if (tokenError) return <div><p>{back}</p><h1>Room {code}</h1><div className="rl-banner">{tokenError.message}</div></div>;
+  if (!token) return <div><p>{back}</p><h1>Room {code}</h1><p className="muted">Connecting...</p></div>;
+  if (error?.fatal) {
+    const why = error.status === 403
+      ? "Only the person who created this room can control it. Log in with the account that created it, or open it in the browser it was made in."
+      : error.message;
     return <div><p>{back}</p><h1>Room {code}</h1><div className="rl-banner">{why}</div></div>;
   }
   if (!state) return <div><p>{back}</p><h1>Room {code}</h1><OfflineBanner error={error} /><p className="muted">Connecting...</p></div>;

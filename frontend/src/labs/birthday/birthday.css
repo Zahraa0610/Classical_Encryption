@@ -6,3 +6,4 @@
 .birthday-lab .birthday-result { margin-top: 30px; }
 .birthday-lab .collision-pair > .card { min-width: 0; }
 .birthday-lab .guide-faq > .step-viewer { margin-top: 20px; }
+.birthday-lab .birthday-result.is-stale { opacity: 0.5; transition: opacity 0.15s; }

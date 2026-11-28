@@ -7,7 +7,7 @@ import { listCiphers } from "../../core/api";
 import type { CipherInfo } from "../../core/types";
 import {
   type Assignment, type AssignmentQuestion, type AssignmentSummary, type Direction, RoomError, OFFLINE,
-  assignmentsApi, peekTeacherToken,
+  assignmentsApi, useTeacherToken,
 } from "../play/roomsApi";
 
 const errorText = (e: unknown) => (e instanceof RoomError ? e.message : OFFLINE);
@@ -101,7 +101,7 @@ export function AssignmentsCard({ token, open }: { token: string; open: (id: num
 type View = "edit" | "sheet" | "key";
 
 export function AssignmentBuilder({ id }: { id: number }) {
-  const token = peekTeacherToken();
+  const { token, error: tokenError } = useTeacherToken();
   const [a, setA] = useState<Assignment | null>(null);
   const [title, setTitle] = useState("");
   const [view, setView] = useState<View>("edit");
@@ -111,11 +111,12 @@ export function AssignmentBuilder({ id }: { id: number }) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!token) { setFatal("This assignment was made in another browser."); return; }
+    if (tokenError) { setError(errorText(tokenError)); return; }
+    if (!token) return;
     assignmentsApi.get(id, token)
       .then((r) => { setA(r); setTitle(r.title); })
       .catch((e) => (e instanceof RoomError && e.status === 404 ? setFatal(e.message) : setError(errorText(e))));
-  }, [id, token]);
+  }, [id, token, tokenError]);
 
   const back = <Link to="/teach">&larr; Back to Teach</Link>;
   if (fatal) return <div><p>{back}</p><div className="rl-banner">{fatal}</div></div>;
