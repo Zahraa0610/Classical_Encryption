@@ -19,15 +19,20 @@ def app(tmp_path, monkeypatch):
     return a
 
 
+@pytest.fixture
+def sign_up(outbox):
+    def _sign_up(client, name, email):
+        r = client.post("/api/auth/signup", json={"name": name, "email": email, "password": "longenough"})
+        assert r.status_code == 200 and r.get_json()["pending"], r.get_json()
+        r = client.post("/api/auth/verify", json={"code": outbox[-1]["code"]})
+        assert r.status_code == 200, r.get_json()
+    return _sign_up
+
+
 def device(app):
     """A new laptop: its own cookies (login) and its own browser token."""
     c = app.test_client()
     return c, teacher(c)
-
-
-def sign_up(client, name, email):
-    r = client.post("/api/auth/signup", json={"name": name, "email": email, "password": "longenough"})
-    assert r.status_code == 200, r.get_json()
 
 
 def log_in(client, email):
@@ -41,7 +46,7 @@ def mine(client, token):
     return [room["code"] for room in r.get_json()["rooms"]]
 
 
-def test_account_rooms_follow_the_user_to_another_device(app):
+def test_account_rooms_follow_the_user_to_another_device(app, sign_up):
     laptop, t1 = device(app)
     sign_up(laptop, "Aya", "aya@mail.aub.edu")
     code = make_room(laptop, t1)
@@ -55,7 +60,7 @@ def test_account_rooms_follow_the_user_to_another_device(app):
     assert state(ipad, code, t2)["role"] == "host"
 
 
-def test_logged_in_user_with_unknown_token_can_still_host(app):
+def test_logged_in_user_with_unknown_token_can_still_host(app, sign_up):
     laptop, _ = device(app)
     sign_up(laptop, "Aya", "aya@mail.aub.edu")
     stale = "token-from-a-deleted-rooms-database"
@@ -63,7 +68,7 @@ def test_logged_in_user_with_unknown_token_can_still_host(app):
     assert mine(laptop, stale) == [code]
 
 
-def test_guest_rooms_move_into_the_account_on_first_login(app):
+def test_guest_rooms_move_into_the_account_on_first_login(app, sign_up):
     laptop, t = device(app)
     code = make_room(laptop, t)  # made as a guest
     sign_up(laptop, "Aya", "aya@mail.aub.edu")
@@ -73,7 +78,7 @@ def test_guest_rooms_move_into_the_account_on_first_login(app):
     assert mine(ipad, t2) == [code]
 
 
-def test_after_logout_the_browser_token_no_longer_opens_the_account(app):
+def test_after_logout_the_browser_token_no_longer_opens_the_account(app, sign_up):
     laptop, t = device(app)
     sign_up(laptop, "Aya", "aya@mail.aub.edu")
     code = make_room(laptop, t)  # links this browser's token to the account
@@ -85,7 +90,7 @@ def test_after_logout_the_browser_token_no_longer_opens_the_account(app):
     assert laptop.get(f"/api/rooms/{code}/state", headers=H(fresh)).status_code == 403
 
 
-def test_another_account_cannot_control_the_room(app):
+def test_another_account_cannot_control_the_room(app, sign_up):
     laptop, t1 = device(app)
     sign_up(laptop, "Aya", "aya@mail.aub.edu")
     code = make_room(laptop, t1)
@@ -96,7 +101,7 @@ def test_another_account_cannot_control_the_room(app):
     assert mine(other, t2) == []
 
 
-def test_host_can_also_join_their_own_room_as_a_player(app):
+def test_host_can_also_join_their_own_room_as_a_player(app, sign_up):
     laptop, t = device(app)
     sign_up(laptop, "Aya", "aya@mail.aub.edu")
     code = make_room(laptop, t)
@@ -105,7 +110,7 @@ def test_host_can_also_join_their_own_room_as_a_player(app):
     assert state(laptop, code, t)["role"] == "host"
 
 
-def test_old_rooms_database_gets_the_new_column(tmp_path, app):
+def test_old_rooms_database_gets_the_new_column(tmp_path, app, sign_up):
     import sqlite3
     path = str(tmp_path / "old.sqlite3")
     old = sqlite3.connect(path)

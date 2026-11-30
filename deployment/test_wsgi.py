@@ -75,10 +75,16 @@ def test_birthday_api_survives_production_wrapper(client):
     assert response.is_json
 
 
-def test_secure_login_cookie_and_account_survive_app_restart(client):
+def test_secure_login_cookie_and_account_survive_app_restart(client, monkeypatch):
+    from core import mailer
+
+    sent = []
+    monkeypatch.setattr(mailer, "send_verification_code", lambda to, name, code, minutes: sent.append(code))
     origin = "https://cipherlab.test"
     credentials = {"name": "Deployment Test", "email": "deployment-test@mail.aub.edu", "password": "test-password-123"}
-    response = client.post("/api/auth/signup", json=credentials, base_url=origin)
+    pending = client.post("/api/auth/signup", json=credentials, base_url=origin)
+    assert pending.status_code == 200 and pending.json["pending"]
+    response = client.post("/api/auth/verify", json={"code": sent[-1]}, base_url=origin)
     assert response.status_code == 200
     cookie = response.headers["Set-Cookie"]
     assert "Secure" in cookie and "HttpOnly" in cookie and "SameSite=Lax" in cookie
