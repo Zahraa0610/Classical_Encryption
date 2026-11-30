@@ -1,0 +1,19 @@
+# Build context is the repository root. Include only application/build sources.
+**
+!frontend/
+!frontend/**
+!backend/
+!backend/**
+!deployment/
+!deployment/**
+**/.git
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/instance
+**/*.sqlite3*
+**/.env
+**/.env.*
+**/secret_key
