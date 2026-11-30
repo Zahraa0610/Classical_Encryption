@@ -1,5 +1,8 @@
 """Run from repository root: python -m pytest deployment/test_wsgi.py -q."""
+import json
+from pathlib import Path
 import re
+import sqlite3
 
 import pytest
 
@@ -74,7 +77,7 @@ def test_birthday_api_survives_production_wrapper(client):
 
 def test_secure_login_cookie_and_account_survive_app_restart(client):
     origin = "https://cipherlab.test"
-    credentials = {"name": "Deployment Test", "email": "deploy@example.test", "password": "test-password-123"}
+    credentials = {"name": "Deployment Test", "email": "deployment-test@mail.aub.edu", "password": "test-password-123"}
     response = client.post("/api/auth/signup", json=credentials, base_url=origin)
     assert response.status_code == 200
     cookie = response.headers["Set-Cookie"]
@@ -102,3 +105,79 @@ def test_missing_frontend_build_stops_startup(tmp_path, monkeypatch):
     monkeypatch.setenv("CIPHERLAB_SECRET", "test-only-secret-" * 4)
     with pytest.raises(RuntimeError, match="React build missing"):
         create_app(tmp_path)
+
+
+@pytest.fixture
+def read_only_source(monkeypatch):
+    """Model the non-root Docker process: SQLite cannot write beside source code."""
+    connect = sqlite3.connect
+
+    def guarded_connect(path, *args, **kwargs):
+        if Path(path).resolve().is_relative_to(ROOT / "backend"):
+            raise sqlite3.OperationalError("unable to open database file")
+        return connect(path, *args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", guarded_connect)
+
+
+def test_duel_runs_with_read_only_source_and_survives_process_restart(client, monkeypatch, read_only_source):
+    from labs.rooms import db as store
+
+    now = [1_000_000]
+    monkeypatch.setattr(store, "now_ms", lambda: now[0])
+    first = client.post("/api/rooms/create", json={
+        "mode": "duel", "name": "Player One", "ciphers": ["caesar"],
+        "count": 1, "questionTimeS": 30})
+    assert first.status_code == 200
+    creator = first.json
+    code = creator["code"]
+    assert Path(client.application.config["ROOMS_DB"]).parent == Path(client.application.config["CIPHERLAB_DB"]).parent
+    # A second browser joins the same production-configured application.
+    opponent = client.application.test_client()
+    second = opponent.post(f"/api/rooms/{code}/join", json={"name": "Player Two"})
+    assert second.status_code == 200
+    for device, player in [(client, creator), (opponent, second.json)]:
+        assert device.post(f"/api/rooms/{code}/ready", json={"ready": True},
+                           headers={"X-Room-Token": player["token"]}).status_code == 200
+    headers = {"X-Room-Token": creator["token"]}
+    assert client.get(f"/api/rooms/{code}/state", headers=headers).json["room"]["status"] == "countdown"
+    now[0] += 3000
+    state = client.get(f"/api/rooms/{code}/state", headers=headers)
+    assert state.json["room"]["status"] == "running"
+    assert state.json["question"]["cipherId"] == "caesar"
+    # Retrieve the generated answer server-side; it is not exposed to players.
+    with client.application.app_context(), store.transaction() as db:
+        question = db.execute("SELECT data FROM questions WHERE idx = 0").fetchone()
+        expected = json.loads(question["data"])["answer"]
+    answered = client.post(f"/api/rooms/{code}/answer", json={"index": 0, "answer": expected}, headers=headers)
+    assert answered.status_code == 200 and answered.json["won"]
+    # The room lives in SQLite, not memory: another process can still read it.
+    restarted = create_app().test_client()
+    result = restarted.get(f"/api/rooms/{code}/state", headers=headers)
+    assert result.status_code == 200
+    assert result.json["room"]["status"] == "ended"
+    assert result.json["duel"]["winnerId"] == creator["playerId"]
+    assert restarted.post(f"/api/rooms/{code}/rematch", json={}, headers=headers).status_code == 200
+
+
+def test_teacher_competition_uses_writable_database(client, read_only_source):
+    teacher = client.post("/api/rooms/teacher", json={})
+    assert teacher.status_code == 200
+    headers = {"X-Room-Token": teacher.json["teacherToken"]}
+    room = client.post("/api/rooms/create", json={
+        "mode": "competition", "title": "Deployment check", "ciphers": ["caesar"],
+        "count": 1, "timeLimitMin": 5}, headers=headers)
+    assert room.status_code == 200
+    assert client.get("/api/rooms/mine", headers=headers).json["rooms"][0]["code"] == room.json["code"]
+
+
+def test_custom_rooms_database_creates_parent_directory(tmp_path, monkeypatch, read_only_source):
+    monkeypatch.setenv("CIPHERLAB_SECRET", "test-only-secret-" * 4)
+    monkeypatch.setenv("CIPHERLAB_DB", str(tmp_path / "accounts" / "accounts.sqlite3"))
+    path = tmp_path / "different" / "nested" / "rooms.sqlite3"
+    monkeypatch.setenv("CIPHERLAB_ROOMS_DB", str(path))
+    app = create_app()
+    response = app.test_client().post("/api/rooms/create", json={
+        "mode": "duel", "name": "Player", "ciphers": ["caesar"], "count": 1, "questionTimeS": 30})
+    assert response.status_code == 200
+    assert path.is_file()

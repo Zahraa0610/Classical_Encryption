@@ -28,6 +28,12 @@ def create_app(dist_dir: str | Path | None = None):
         "DEBUG": False,
         "SESSION_COOKIE_SECURE": True,
     })
+    # Classroom/duel storage has a separate configuration from accounts.
+    # Its source-folder default is not writable by the Docker runtime user.
+    rooms_db = Path(os.environ.get("CIPHERLAB_ROOMS_DB") or
+                    Path(app.config["CIPHERLAB_DB"]).with_name("rooms.sqlite3")).resolve()
+    rooms_db.parent.mkdir(parents=True, exist_ok=True)
+    app.config["ROOMS_DB"] = str(rooms_db)
 
     @app.get("/healthz")
     def health():
