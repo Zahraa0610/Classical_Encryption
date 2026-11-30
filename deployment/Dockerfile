@@ -22,5 +22,5 @@ RUN useradd --create-home --uid 10001 cipherlab \
     && chown cipherlab:cipherlab /app/backend/instance
 USER cipherlab
 EXPOSE 10000
-# One worker keeps the existing in-memory classroom rooms in one process.
+# Classroom rooms and duels share the configured SQLite database.
 CMD ["sh", "-c", "exec gunicorn --bind \"0.0.0.0:${PORT:-10000}\" --workers 1 --threads 1 --timeout 60 --access-logfile - --error-logfile - 'deployment.wsgi:create_app()'"]

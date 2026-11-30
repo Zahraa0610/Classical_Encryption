@@ -53,6 +53,11 @@ Paste the result only into the hosting secret setting. Keep the same value on
 later deployments. Do not commit it. The production app refuses to start if it
 is missing or shorter than 32 characters. No database URL is needed.
 
+The production entry point also configures the separate classroom/duel database
+(`ROOMS_DB`) beside the accounts database, in a writable directory. In this
+container that is `/tmp/cipherlab/rooms.sqlite3`. To choose another location,
+set `CIPHERLAB_ROOMS_DB`; its parent directory is created at startup.
+
 Click Deploy Web Service. Once it is Live, open its HTTPS `onrender.com` URL.
 
 ## 3. Check the public website
@@ -101,9 +106,11 @@ take about a minute to wake. Open the website shortly before presenting.
 The container starts with a clean, temporary SQLite database, separate from the
 database on your laptop. The Docker build excludes local databases, secret files,
 virtual environments, and node_modules. Accounts and scores created online are
-lost when the service sleeps, restarts, or redeploys. Classroom rooms are held
-in memory and also reset when the process restarts. One Gunicorn worker keeps
-all room requests in the same process. This setup is for a short demonstration.
+lost when the service sleeps, restarts, or redeploys. Classroom rooms, duels,
+chat, and assignments use a separate SQLite file in that temporary directory
+and are also lost when Render discards the container's filesystem. A process
+restart alone keeps them if the database file is still present. This setup is
+for a short demonstration.
 
 The previously recorded Playfair trace-limit failure is independent of deployment;
 check the latest backend test results before claiming that every test passes.
